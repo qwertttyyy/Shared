@@ -67,6 +67,8 @@ chmod 600 .env.prod
 bash scripts/deploy.sh
 ```
 
+Если Nginx раздаёт фронтенд из другого каталога, передайте путь через `SHARED_DOCROOT`.
+
 Скрипт собирает интерфейс через Docker Buildx, запускает сервисы из `docker-compose.prod.yml` и публикует сборку после проверки готовности API.
 
 При первом развёртывании установите [конфиг Nginx](deploy/nginx/shared.conf). Для существующего сайта перенесите настройки `/sw.js`, `/manifest.webmanifest` и `/icons/` в HTTPS-конфиг, сохранив настройки TLS. При смене порта API сопоставьте `API_HOST_PORT` с `proxy_pass`.
