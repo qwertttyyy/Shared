@@ -6,7 +6,7 @@ exec 9< .
 flock 9
 
 compose=(docker compose --env-file .env.prod -f docker-compose.prod.yml)
-docroot=/var/www/shared
+docroot=${SHARED_DOCROOT:-/var/www/shared}
 build_dir=$(mktemp -d)
 publish_dir=
 
