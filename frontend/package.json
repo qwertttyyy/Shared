@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "test": "node --experimental-strip-types --test tests/notePreview.test.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "tsc -b && vite build && node pwa/build.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },

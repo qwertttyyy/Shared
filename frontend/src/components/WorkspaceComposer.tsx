@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Clipboard, Paperclip, Plus, X } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -63,6 +63,9 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
   const locked = saving || disabled
   const canSave = Boolean(text.trim() || attachments.length)
   const expanded = open || canSave
+  // The field has a fixed row count, so ordinary keystrokes don't change the layout.
+  const layoutDependency = useMemo(() => ({ expanded, canSave, attachments, error, saving }),
+    [expanded, canSave, attachments, error, saving])
   const fieldLabel = attachments.length ? 'Подпись к файлу' : 'Заметка'
   const placeholder = attachments.length > 1 ? 'Подпись ко всем файлам' : fieldLabel
 
@@ -217,7 +220,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
   }
 
   return (
-    <motion.section layout transition={composerLayoutTransition}
+    <motion.section layout layoutDependency={layoutDependency} transition={composerLayoutTransition}
       style={{ borderRadius: 30, boxShadow: '0 14px 40px -14px rgba(20, 22, 31, 0.09)' }}
       className="mb-9 overflow-clip bg-white p-2.5 outline-1 outline-shared-ink/5 md:p-3"
       aria-label="Добавить запись">
@@ -236,7 +239,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
       ) : null}
 
       {/* Position-only layout compensates for the surrounding card's scale. */}
-      <motion.div layout="position" transition={composerLayoutTransition} className="relative">
+      <motion.div layout="position" layoutDependency={layoutDependency} transition={composerLayoutTransition} className="relative">
         <div inert={expanded} className="workspace-composer-panel flex items-center gap-2">
             <button ref={noteButton} type="button" disabled={locked} onClick={() => setOpen(true)}
               aria-expanded={expanded} aria-controls={formId}
@@ -256,7 +259,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
                 setText(event.target.value)
                 setError('')
               }} onKeyDown={event => {
-                if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                   event.preventDefault()
                   event.currentTarget.form?.requestSubmit()
                 }

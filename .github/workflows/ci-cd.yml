@@ -1,0 +1,147 @@
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shared-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: backend/go.sum
+      - run: go test -mod=readonly ./...
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  deploy:
+    name: Production
+    needs: [backend, frontend]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {}
+    environment: production
+    steps:
+      - name: Deploy tested commit via SSH
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+          SHARED_DOCROOT: ${{ vars.SHARED_DOCROOT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          : "${DEPLOY_HOST:?Set DEPLOY_HOST in the production environment}"
+          : "${DEPLOY_USER:?Set DEPLOY_USER in the production environment}"
+          : "${DEPLOY_PATH:?Set DEPLOY_PATH in the production environment}"
+          : "${DEPLOY_SSH_KEY:?Set DEPLOY_SSH_KEY in the production environment}"
+          : "${DEPLOY_KNOWN_HOSTS:?Set DEPLOY_KNOWN_HOSTS in the production environment}"
+          if [[ "$DEPLOY_URL" != https://* ]]; then
+            echo "Set DEPLOY_URL to the public HTTPS origin in the production environment."
+            exit 1
+          fi
+
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS
+
+          {
+            printf 'set -- %q %q %q\n' "$DEPLOY_PATH" "$GITHUB_SHA" "$SHARED_DOCROOT"
+            cat <<'REMOTE'
+          set -euo pipefail
+          cd -- "$1"
+          tested_commit=$2
+          if [[ -n "$3" ]]; then
+            export SHARED_DOCROOT="$3"
+          fi
+          export GIT_TERMINAL_PROMPT=0
+
+          (
+            flock -x 9
+            if [[ $(git branch --show-current) != main || -n $(git status --porcelain) ]]; then
+              echo "The production checkout must be clean and on main." >&2
+              exit 1
+            fi
+            if [[ ! -r .env.prod ]]; then
+              echo "The existing .env.prod must be readable by the deploy user." >&2
+              exit 1
+            fi
+            git fetch --no-tags origin refs/heads/main
+            if [[ $(git rev-parse FETCH_HEAD) != "$tested_commit" ]]; then
+              echo "origin/main changed after this run started. Deploy the newer run." >&2
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor HEAD "$tested_commit"; then
+              echo "The production checkout is ahead of or has diverged from origin/main." >&2
+              exit 1
+            fi
+            git merge --ff-only "$tested_commit"
+          ) 9< . </dev/null
+
+          bash scripts/deploy.sh </dev/null
+          REMOTE
+          } | ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=10 -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
+              -o "UserKnownHostsFile=$ssh_dir/known_hosts" -i "$ssh_dir/key" \
+              -- "$DEPLOY_USER@$DEPLOY_HOST" bash -s
+
+      - name: Check public API and PWA assets
+        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+        run: |
+          origin=${DEPLOY_URL%/}
+          curl_options=(--fail --silent --show-error --retry 3 --retry-all-errors --max-time 10)
+          curl "${curl_options[@]}" "$origin/api/health" | jq -e '.status == "ok"' >/dev/null
+          sw_type=$(curl "${curl_options[@]}" --output /dev/null --write-out '%{content_type}' "$origin/sw.js")
+          case "$sw_type" in
+            application/javascript*|text/javascript*) ;;
+            *) echo "Unexpected service worker content type: $sw_type" >&2; exit 1 ;;
+          esac
+          curl "${curl_options[@]}" "$origin/manifest.webmanifest" | jq -e '.name | type == "string"' >/dev/null

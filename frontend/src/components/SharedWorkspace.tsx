@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { CircleCheck, Grid2X2, List, LogOut, Trash2 } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react'
 import type { SharedFile, SharedItem, SharedNote } from '../types'
@@ -54,6 +54,9 @@ export default function SharedWorkspace({ items, online, loading, saving, onSave
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const entriesHeading = useRef<HTMLHeadingElement>(null)
   const desktop = useSyncExternalStore(subscribeToDesktop, isDesktop)
+  const selecting = selection !== null
+  const layoutDependency = useMemo(() => ({ items, desktop, listView, selecting, online, loggingOut, logoutError, children }),
+    [items, desktop, listView, selecting, online, loggingOut, logoutError, children])
 
   function toggleView() {
     const next = !listView
@@ -111,9 +114,9 @@ export default function SharedWorkspace({ items, online, loading, saving, onSave
         ) : null}
         {logoutError ? <p className="mb-3 text-sm text-shared-error" role="alert">{logoutError}</p> : null}
         <LayoutGroup>
-          <WorkspaceComposer onSave={onSave} saving={saving} disabled={loggingOut} previewOpen={Boolean(preview || selectedNote)} />
+          <WorkspaceComposer onSave={onSave} saving={saving} disabled={loggingOut} previewOpen={Boolean(preview || selectedNote || confirmingDelete)} />
 
-          <motion.section layout="position" transition={composerLayoutTransition} aria-label="Записи" aria-busy={loading}>
+          <motion.section layout="position" layoutDependency={layoutDependency} transition={composerLayoutTransition} aria-label="Записи" aria-busy={loading}>
             <div className="mb-3 flex items-center justify-between gap-2 px-1">
               <h2 ref={entriesHeading} tabIndex={-1} className="text-sm font-extrabold text-shared-ink">Записи</h2>
               <div className="flex items-center gap-2">
@@ -133,15 +136,15 @@ export default function SharedWorkspace({ items, online, loading, saving, onSave
             </div>
             {desktop && !listView ? (
               <div className="grid grid-cols-2 items-start gap-4">
-                <motion.div layout className="flex min-w-0 flex-col gap-4">
+                <motion.div layout layoutDependency={layoutDependency} className="flex min-w-0 flex-col gap-4">
                   {renderCards(0)}
                 </motion.div>
-                <motion.div layout className="flex min-w-0 flex-col gap-4 pt-7">
+                <motion.div layout layoutDependency={layoutDependency} className="flex min-w-0 flex-col gap-4 pt-7">
                   {renderCards(1)}
                 </motion.div>
               </div>
             ) : (
-              <motion.div layout="position" className={'flex min-w-0 flex-col ' + (listView ? 'gap-2' : 'gap-4')}>
+              <motion.div layout="position" layoutDependency={layoutDependency} className={'flex min-w-0 flex-col ' + (listView ? 'gap-2' : 'gap-4')}>
                 {renderCards()}
               </motion.div>
             )}
@@ -150,7 +153,7 @@ export default function SharedWorkspace({ items, online, loading, saving, onSave
         </LayoutGroup>
         {selection ? (
           <div role="group" aria-label="Выбранные записи"
-            className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center justify-between gap-2 rounded-[24px] bg-white p-2 pl-4 shadow-[0_12px_32px_rgba(20,22,31,0.16)] ring-1 ring-shared-ink/8">
+            className="workspace-bottom-bar fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center justify-between gap-2 rounded-[24px] bg-white p-2 pl-4 shadow-[0_12px_32px_rgba(20,22,31,0.16)] ring-1 ring-shared-ink/8">
             <span role="status" className="text-sm font-bold text-shared-ink">Выбрано {selection.size}</span>
             <button type="button" disabled={!selection.size || !online || loggingOut} onClick={() => setConfirmingDelete(true)}
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-shared-error px-4 text-sm font-bold text-white enabled:hover:bg-red-900 disabled:bg-[#F1F3FA] disabled:text-shared-muted">

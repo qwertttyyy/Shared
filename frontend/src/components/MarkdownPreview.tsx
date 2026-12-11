@@ -1,4 +1,5 @@
 import Markdown, { type Components } from 'react-markdown'
+import { memo } from 'react'
 import { getSourceLanguage } from '../textPreviewFormats'
 import { HighlightedText } from './HighlightedText'
 
@@ -19,10 +20,10 @@ const inlineComponents: Components = {
   a: ({ children }) => <span className="markdown-link-text">{children}</span>,
 }
 
-export default function MarkdownPreview({ text, inline = false }: { text: string; inline?: boolean }) {
+export default memo(function MarkdownPreview({ text, inline = false }: { text: string; inline?: boolean }) {
   const layout = inline ? 'markdown-preview--inline' : 'mx-auto max-w-[70ch] px-5 py-6 sm:px-10 sm:py-9'
   const Container = inline ? 'div' : 'article'
   return <Container className={'markdown-preview ' + layout}>
     <Markdown skipHtml components={inline ? inlineComponents : components}>{text}</Markdown>
   </Container>
-}
+})

@@ -10,7 +10,7 @@ const isOnline = () => onlineManager.isOnline()
 export default function App() {
   const online = useSyncExternalStore(onlineManager.subscribe, isOnline)
   const queryClient = useQueryClient()
-  const session = useQuery({ queryKey: ['session'], queryFn: ({ signal }) => api.session(signal), retry: 1, refetchOnReconnect: 'always' })
+  const session = useQuery({ queryKey: ['session'], queryFn: ({ signal }) => api.session(signal), refetchOnReconnect: 'always' })
   const logout = useMutation({
     mutationFn: api.logout,
     onSuccess: async () => {
@@ -20,26 +20,24 @@ export default function App() {
     },
   })
 
-  if (!online && session.data === undefined) {
-    return (
-      <main className="grid min-h-dvh place-content-center gap-4 px-4 text-center">
-        <AppTitle className="justify-center text-2xl" />
-        <p className="max-w-sm text-sm text-shared-muted" role="status">
-          Нет подключения к интернету. Shared загрузит записи, когда связь восстановится.
-        </p>
-      </main>
-    )
-  }
-  if (session.isPending) {
+  if (session.isPending && online) {
     return <main className="grid min-h-dvh place-items-center"><p role="status">Загрузка…</p></main>
   }
-  if (session.isError && session.data === undefined) {
+  if (session.data === undefined) {
     return (
       <main className="grid min-h-dvh place-content-center gap-4 px-4 text-center">
         <AppTitle className="justify-center text-2xl" />
-        <p className="text-shared-error" role="alert">Не удалось подключиться к серверу.</p>
+        {online ? (
+          <p className="max-w-sm text-sm text-shared-error" role="alert">{session.error?.message || 'Не удалось подключиться к серверу.'}</p>
+        ) : (
+          <p className="max-w-sm text-sm text-shared-muted" role="status">
+            Нет подключения к интернету. Shared загрузит записи, когда связь восстановится.
+          </p>
+        )}
         <button className="min-h-11 rounded-full bg-white px-4 text-sm font-bold" type="button"
-          onClick={() => void session.refetch()}>Повторить</button>
+          disabled={session.isFetching} onClick={() => void session.refetch()}>
+          {session.isFetching ? 'Подключаемся…' : 'Повторить'}
+        </button>
       </main>
     )
   }

@@ -1,21 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type ItemsPage } from './api'
+import { ApiError, api, type ItemsPage } from './api'
+import SharedWorkspace from './components/SharedWorkspace'
 import type { SaveDraft } from './components/WorkspaceComposer'
-import { toSharedItem } from './types'
-
-function WorkspaceLoadError() {
-  return (
-    <main className="grid min-h-dvh place-content-center gap-4 px-4 text-center">
-      <p className="text-shared-error" role="alert">Не удалось загрузить рабочую область.</p>
-      <button className="min-h-11 rounded-full bg-white px-4 text-sm font-bold" type="button"
-        onClick={() => window.location.reload()}>Обновить страницу</button>
-    </main>
-  )
-}
-
-const SharedWorkspace = lazy(() => import('./components/SharedWorkspace')
-  .catch(() => ({ default: WorkspaceLoadError })))
+import { toSharedItem, type SharedItem } from './types'
 
 type DashboardProps = {
   userId: string
@@ -81,6 +69,7 @@ function useRealtime(userId: string, online: boolean) {
 
 const pageButton = 'min-h-11 rounded-full bg-white px-4 font-semibold text-shared-ink enabled:hover:bg-indigo-50 disabled:opacity-45'
 const selectPage = (data: ItemsPage) => ({ ...data, items: data.items.map(toSharedItem) })
+const emptyItems: SharedItem[] = []
 
 export function Dashboard({ userId, online, onLogout, loggingOut, logoutError }: DashboardProps) {
   const queryClient = useQueryClient()
@@ -117,7 +106,7 @@ export function Dashboard({ userId, online, onLogout, loggingOut, logoutError }:
     },
   })
 
-  const data = items.isError && online ? undefined : items.data
+  const data = items.error instanceof ApiError && items.error.status === 401 ? undefined : items.data
   const lastPage = !items.isPlaceholderData && data ? Math.max(data.pages, 1) : page
   useEffect(() => {
     if (page > lastPage) setPage(lastPage)
@@ -128,7 +117,11 @@ export function Dashboard({ userId, online, onLogout, loggingOut, logoutError }:
   }
 
   async function updateNote(id: string, text: string) {
-    await api.updateNote(id, text)
+    const updated = await api.updateNote(id, text)
+    queryClient.setQueriesData<ItemsPage>({ queryKey: ['items', userId] }, current => {
+      if (!current?.items.some(item => item.id === id)) return current
+      return { ...current, items: current.items.map(item => item.id === id ? updated : item) }
+    })
     refreshItems()
   }
 
@@ -143,31 +136,29 @@ export function Dashboard({ userId, online, onLogout, loggingOut, logoutError }:
   }
 
   return (
-    <Suspense fallback={
-      <main className="grid min-h-dvh place-items-center"><p role="status">Загрузка…</p></main>
-    }>
-      <SharedWorkspace items={data?.items ?? []} online={online} loading={items.isFetching} saving={save.isPending}
-        onSave={save.mutateAsync} onUpdateNote={updateNote} onDeleteNote={deleteNote} onDeleteItems={deleteItems}
-        onLogout={onLogout} loggingOut={loggingOut} logoutError={logoutError}>
-        {items.isPending && online ? <p className="text-sm text-shared-muted" role="status">Загрузка…</p> : null}
-        {items.isError && online ? (
-          <div className="text-sm">
-            <p className="text-shared-error" role="alert">Не удалось загрузить записи.</p>
-            <button type="button" className="mt-2 min-h-11 rounded-full bg-white px-4 font-semibold"
-              onClick={() => void items.refetch()}>Повторить</button>
-          </div>
-        ) : null}
-        {data?.total === 0 ? <p className="text-sm text-shared-muted">Записей пока нет.</p> : null}
-        {data && data.pages > 1 ? (
-          <nav className="mt-5 flex items-center justify-between gap-2 text-center text-sm text-shared-muted" aria-label="Страницы списка">
-            <button type="button" className={pageButton} disabled={page <= 1 || items.isPlaceholderData}
-              onClick={() => setPage(value => value - 1)}>Назад</button>
-            <span>Страница {data.page} из {data.pages}</span>
-            <button type="button" className={pageButton} disabled={page >= data.pages || items.isPlaceholderData}
-              onClick={() => setPage(value => value + 1)}>Далее</button>
-          </nav>
-        ) : null}
-      </SharedWorkspace>
-    </Suspense>
+    <SharedWorkspace items={data?.items ?? emptyItems} online={online} loading={items.isPending && items.isFetching} saving={save.isPending}
+      onSave={save.mutateAsync} onUpdateNote={updateNote} onDeleteNote={deleteNote} onDeleteItems={deleteItems}
+      onLogout={onLogout} loggingOut={loggingOut} logoutError={logoutError}>
+      {items.isPending && online ? <p className="text-sm text-shared-muted" role="status">Загрузка…</p> : null}
+      {items.isError && online ? (
+        <div className="text-sm">
+          <p className="text-shared-error" role="alert">{data ? 'Не удалось обновить записи.' : 'Не удалось загрузить записи.'} {items.error.message}</p>
+          <button type="button" className="mt-2 min-h-11 rounded-full bg-white px-4 font-semibold disabled:opacity-60"
+            disabled={items.isFetching} onClick={() => void items.refetch()}>
+            {items.isFetching ? 'Загрузка…' : 'Повторить'}
+          </button>
+        </div>
+      ) : null}
+      {data?.total === 0 && !items.isError ? <p className="text-sm text-shared-muted">Записей пока нет.</p> : null}
+      {data && data.pages > 1 ? (
+        <nav className="mt-5 flex items-center justify-between gap-2 text-center text-sm text-shared-muted" aria-label="Страницы списка">
+          <button type="button" className={pageButton} disabled={page <= 1 || items.isPlaceholderData}
+            onClick={() => setPage(value => value - 1)}>Назад</button>
+          <span>Страница {data.page} из {data.pages}</span>
+          <button type="button" className={pageButton} disabled={page >= data.pages || items.isPlaceholderData}
+            onClick={() => setPage(value => value + 1)}>Далее</button>
+        </nav>
+      ) : null}
+    </SharedWorkspace>
   )
 }

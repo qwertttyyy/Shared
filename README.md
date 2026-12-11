@@ -60,7 +60,7 @@ npm run dev
 
 Системный Nginx раздаёт сборку из `/var/www/shared` и проксирует `/api` и WebSocket на `127.0.0.1:18080`. Go API и PostgreSQL работают в Docker Compose. База доступна внутри Docker-сети.
 
-Скопируйте [`.env.prod.example`](.env.prod.example) в `.env.prod`. Укажите `PUBLIC_ORIGIN` с `https://` и задайте `POSTGRES_PASSWORD`, например результат `openssl rand -hex 32`. Для существующего тома используйте его текущие учётные данные и имя проекта Compose.
+Скопируйте [`.env.prod.example`](.env.prod.example) в `.env.prod`. Замените `shared.example.com` своим доменом в `PUBLIC_ORIGIN` и задайте `POSTGRES_PASSWORD`, например результат `openssl rand -hex 32`. Для существующего тома используйте его текущие учётные данные и имя проекта Compose.
 
 ```bash
 chmod 600 .env.prod
@@ -71,32 +71,68 @@ bash scripts/deploy.sh
 
 Скрипт собирает интерфейс через Docker Buildx, запускает сервисы из `docker-compose.prod.yml` и публикует сборку после проверки готовности API.
 
-При первом развёртывании установите [конфиг Nginx](deploy/nginx/shared.conf). Для существующего сайта перенесите настройки `/sw.js`, `/manifest.webmanifest` и `/icons/` в HTTPS-конфиг, сохранив настройки TLS. При смене порта API сопоставьте `API_HOST_PORT` с `proxy_pass`.
+При первом развёртывании установите [конфиг Nginx](deploy/nginx/shared.conf), укажите свой домен в `server_name` и проверьте настройки перед перезагрузкой. Для существующего сайта перенесите настройки `/sw.js`, `/manifest.webmanifest` и `/icons/` в HTTPS-конфиг, сохранив настройки TLS. При смене порта API сопоставьте `API_HOST_PORT` с `proxy_pass`. Если задан `SHARED_DOCROOT`, укажите тот же каталог в директиве `root`.
+
+Пример ниже рассчитан на Debian и Ubuntu. В другой системе поместите файл в каталог, который Nginx подключает из блока `http`.
 
 ```bash
 sudo install -m 0644 deploy/nginx/shared.conf /etc/nginx/sites-available/shared
+sudoedit /etc/nginx/sites-available/shared
 sudo ln -s /etc/nginx/sites-available/shared /etc/nginx/sites-enabled/shared
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Когда DNS указывает на сервер и открыты порты 80 и 443, выпустите сертификат через Certbot с плагином Nginx и проверьте API. Для другого домена замените `shared.qwertttyyy.ru` в `PUBLIC_ORIGIN`, `server_name` и командах ниже.
+Когда DNS указывает на сервер и открыты порты 80 и 443, выпустите сертификат через Certbot с плагином Nginx и проверьте API. В командах ниже укажите тот же домен, что и в `PUBLIC_ORIGIN` и `server_name`.
 
 ```bash
-sudo certbot --nginx --redirect -d shared.qwertttyyy.ru
-curl -fsS https://shared.qwertttyyy.ru/api/health
+sudo certbot --nginx --redirect -d shared.example.com
+curl -fsS https://shared.example.com/api/health
 ```
 
 После применения HTTPS-конфига и публикации сборки проверьте ответы `200` и типы файлов PWA.
 
 ```bash
-curl -fsSI https://shared.qwertttyyy.ru/sw.js
-curl -fsSI https://shared.qwertttyyy.ru/manifest.webmanifest
-curl -fsSI https://shared.qwertttyyy.ru/icons/app-192.png
+curl -fsSI https://shared.example.com/sw.js
+curl -fsSI https://shared.example.com/manifest.webmanifest
+curl -fsSI https://shared.example.com/icons/app-192.png
 ```
 
 Ожидаемые `Content-Type` по порядку — `application/javascript`, `application/manifest+json` и `image/png`.
 
-Для обновлений выполняйте `git pull --ff-only` и `bash scripts/deploy.sh` в той же рабочей копии. Резервная копия данных должна включать PostgreSQL и том `uploads`.
+Резервная копия данных должна включать PostgreSQL и том `uploads`.
+
+### CI/CD через GitHub Actions
+
+Workflow [CI/CD](.github/workflows/ci-cd.yml) запускает тесты Go, тесты фронтенда и production-сборку на PR в `main` и на обновлениях `main`. После успешных проверок обновление `main` запускает деплой на VPS. Для повторного запуска выберите **Actions → CI/CD → Run workflow** и ветку `main`.
+
+Перед первым обновлением `main` откройте **Settings → Environments**, создайте окружение `production` и в **Deployment branches and tags** разрешите деплой только с ветки `main`. Добавьте переменные и секреты в это окружение. [Настройка окружений GitHub](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+| Переменная | Значение |
+| --- | --- |
+| `DEPLOY_HOST` | DNS-имя или IP VPS для SSH |
+| `DEPLOY_USER` | SSH-пользователь с доступом к Docker и возможностью запускать команды публикации через `sudo` без пароля |
+| `DEPLOY_PATH` | Абсолютный путь к существующей рабочей копии Shared на VPS |
+| `DEPLOY_URL` | Публичный HTTPS-адрес Shared, совпадающий с `PUBLIC_ORIGIN` |
+| `SHARED_DOCROOT` | Каталог раздачи Nginx, если используется путь, отличный от `/var/www/shared` |
+
+| Секрет | Значение |
+| --- | --- |
+| `DEPLOY_SSH_KEY` | Приватный ключ, созданный для входа GitHub Actions на VPS |
+| `DEPLOY_KNOWN_HOSTS` | Строка `<DEPLOY_HOST> ssh-ed25519 <ключ>`. Возьмите тип и публичную часть хост-ключа из `/etc/ssh/ssh_host_ed25519_key.pub` в уже доверенной сессии на VPS |
+
+Создайте отдельный ключ для GitHub Actions на своём компьютере.
+
+```bash
+ssh-keygen -t ed25519 -C shared-actions -N '' -f ~/.ssh/shared_actions
+```
+
+Добавьте содержимое `~/.ssh/shared_actions.pub` отдельной строкой в `authorized_keys` пользователя `DEPLOY_USER` на VPS. В `DEPLOY_SSH_KEY` сохраните содержимое `~/.ssh/shared_actions`.
+
+В существующей копии под пользователем деплоя проверьте, что `git ls-remote origin refs/heads/main` выполняется без запроса пароля. Публичный репозиторий можно читать через HTTPS. Для приватного репозитория используйте отдельный GitHub Deploy key на VPS с доступом только на чтение.
+
+Рабочая копия на VPS должна быть чистой и находиться на ветке `main`. Скрипт использует действующий `.env.prod`, проверяет, что протестированный коммит по-прежнему является вершиной `main`, и запускает штатный деплой. После публикации GitHub Actions проверяет публичный API, service worker и манифест.
+
+Для ручного обновления из SSH используйте `git pull --ff-only origin main` и `bash scripts/deploy.sh` в той же рабочей копии в паузе между автоматическими деплоями.
 
 ## Документация
 

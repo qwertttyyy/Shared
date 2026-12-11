@@ -17,7 +17,7 @@ export function AppUpdateNotice() {
   if (!waiting) return null
 
   return (
-    <p className="fixed inset-x-4 bottom-4 z-30 mx-auto max-w-md rounded-2xl bg-shared-ink px-4 py-3 text-sm text-white shadow-lg" role="status">
+    <p className="workspace-bottom-bar fixed inset-x-4 bottom-4 z-30 mx-auto max-w-md rounded-2xl bg-shared-ink px-4 py-3 text-sm text-white shadow-lg" role="status">
       Доступна новая версия. Она установится после закрытия всех окон и вкладок Shared.
     </p>
   )

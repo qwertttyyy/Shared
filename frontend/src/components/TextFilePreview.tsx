@@ -1,16 +1,16 @@
 import { ArrowDownToLine, X } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useId, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import type { SourceLanguage, TextPreviewFormat } from '../textPreviewFormats'
 import { formatFileSize, type SharedFile } from '../types'
 import { HighlightedText } from './HighlightedText'
 import { MarkdownContent } from './MarkdownContent'
+import { useModalDialog } from './useModalDialog'
 
 const control = 'grid size-11 shrink-0 place-items-center rounded-full bg-[#EEF1F8] text-shared-ink hover:bg-[#DCE2F2]'
 const viewButton = 'min-h-9 rounded-full px-3 text-[13px] font-bold text-shared-muted aria-pressed:bg-white aria-pressed:text-shared-ink pointer-coarse:min-h-11'
 const statusClass = 'px-5 py-8 text-sm text-shared-muted sm:px-7'
-
-type PreviewData = { text: string } | { error: string }
 
 function PlainText({ text }: { text: string }) {
   return <pre dir="auto" className="p-5 font-mono text-[13px] leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] sm:p-7">{text}</pre>
@@ -36,34 +36,29 @@ export function TextFilePreview({ item, format, onClose }: {
   format: TextPreviewFormat
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
+  const dialog = useModalDialog(closeButton)
   const titleId = useId()
-  const [data, setData] = useState<PreviewData>()
+  const preview = useQuery({
+    queryKey: ['text-preview', item.id],
+    queryFn: ({ signal }) => api.textPreview(item.id, signal),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+  const data = preview.data
   const [showSource, setShowSource] = useState(false)
   const markdown = format === 'markdown'
   const size = formatFileSize(item.fileSize)
 
-  useLayoutEffect(() => {
-    const panel = dialog.current
-    panel?.showModal()
-    closeButton.current?.focus()
-    return () => panel?.close()
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    void api.textPreview(item.id, controller.signal).then(preview => {
-      if (!controller.signal.aborted) setData(preview)
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setData({ error: error instanceof Error ? error.message : 'Не удалось открыть файл.' })
-    })
-    return () => controller.abort()
-  }, [item.id])
-
   let content
-  if (!data) content = <p role="status" className={statusClass}>Открываем файл…</p>
-  else if ('error' in data) content = <p role="alert" className={statusClass}>{data.error}</p>
+  if (!data && preview.isError) content = (
+    <div className={statusClass}>
+      <p role="alert">{preview.error.message}</p>
+      <button type="button" onClick={() => void preview.refetch()}
+        className="mt-2 min-h-11 rounded-full bg-[#EEF1F8] px-4 font-bold text-shared-ink hover:bg-[#DCE2F2]">Повторить</button>
+    </div>
+  )
+  else if (!data) content = <p role="status" className={statusClass}>Открываем файл…</p>
   else if (!data.text) content = <p className={statusClass}>Файл пуст.</p>
   else if (markdown && !showSource) content = <MarkdownContent text={data.text} fallback={<PlainText text={data.text} />} />
   else if (format === 'text' || markdown) content = <PlainText text={data.text} />
@@ -72,7 +67,7 @@ export function TextFilePreview({ item, format, onClose }: {
   return <dialog ref={dialog} aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose() }}
     onClick={event => { if (event.target === event.currentTarget) onClose() }}
-    className="text-file-preview fixed inset-0 m-auto max-h-none w-[calc(100%-1rem)] max-w-4xl overflow-hidden rounded-[26px] bg-white text-shared-ink shadow-2xl sm:w-[calc(100%-3rem)]">
+    className="shared-modal fixed inset-0 m-auto max-h-none w-[calc(100%-1rem)] max-w-4xl overflow-hidden rounded-[26px] bg-white text-shared-ink shadow-2xl sm:w-[calc(100%-3rem)]">
     <div className="flex max-h-[calc(100dvh-1rem)] min-h-[min(24rem,85dvh)] flex-col sm:max-h-[calc(100dvh-4rem)]">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-[#E1E7F4] bg-white px-4 py-3 sm:px-6 sm:py-4">
         <div className="min-w-0 flex-1">

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(({ command, mode }) => {
-  const config = { plugins: [react(), tailwindcss()] }
+  const config = { plugins: [react(), tailwindcss()], worker: { format: 'es' as const } }
   if (command === 'build') return config
 
   const env = loadEnv(mode, '.', ['DEV_SERVER_PORT', 'API_PROXY_TARGET'])

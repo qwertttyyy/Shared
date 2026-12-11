@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Trash2, X } from 'lucide-react'
 import { analyzeNote, formatDateCompact, type AnalyzedNote, type SharedNote } from '../types'
 import { NoteContentPreview } from './NoteContentPreview'
+import { useModalDialog } from './useModalDialog'
 
 const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold disabled:opacity-50'
 const viewButton = 'min-h-9 rounded-full px-3 text-[13px] font-bold text-shared-muted aria-pressed:bg-white aria-pressed:text-shared-ink disabled:opacity-60 pointer-coarse:min-h-11 sm:px-4'
@@ -23,34 +24,41 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
   onDelete: (id: string) => Promise<unknown>
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const dialog = useModalDialog(closeButton)
   const cancelButton = useRef<HTMLButtonElement>(null)
+  const confirmationTrigger = useRef<HTMLElement>(null)
   const submitting = useRef(false)
   const titleId = useId()
+  const errorId = useId()
+  const originalText = useMemo(() => note.text.replace(/\r\n?/g, '\n'), [note.text])
   const originalFormat = useMemo(() => analyzeNote(note.text), [note.text])
-  const [text, setText] = useState(note.text)
+  const structuredSource = originalFormat.shape === 'code' || originalFormat.shape === 'markdown'
+  const [text, setText] = useState(originalText)
   const [view, setView] = useState<'preview' | 'source'>(() =>
-    originalFormat.shape === 'markdown' || originalFormat.shape === 'code' ? 'preview' : 'source')
+    structuredSource ? 'preview' : 'source')
   const [confirmation, setConfirmation] = useState<'delete' | 'discard' | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const changed = text !== note.text
+  const changed = text !== originalText
+  const canSave = changed && Boolean(text.trim())
   const preview = useMemo(() => {
     if (view !== 'preview' || confirmation) return null
     return changed ? analyzeNote(text) : originalFormat
   }, [changed, confirmation, originalFormat, text, view])
 
   useLayoutEffect(() => {
-    const panel = dialog.current
-    panel?.showModal()
-    return () => panel?.close()
-  }, [])
-
-  useLayoutEffect(() => {
-    if (confirmation) cancelButton.current?.focus()
+    if (confirmation) {
+      cancelButton.current?.focus({ preventScroll: true })
+    } else if (confirmationTrigger.current) {
+      const trigger = confirmationTrigger.current.isConnected ? confirmationTrigger.current : closeButton.current
+      trigger?.focus({ preventScroll: true })
+      confirmationTrigger.current = null
+    }
   }, [confirmation])
 
   function confirm(next: typeof confirmation) {
+    if (next && document.activeElement instanceof HTMLElement) confirmationTrigger.current = document.activeElement
     setConfirmation(next)
     setError('')
   }
@@ -69,9 +77,11 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
       onClose()
       return
     }
+    const lineEnding = note.text.match(/\r\n?|\n/)?.[0] ?? '\n'
+    const source = lineEnding === '\n' ? text : text.replaceAll('\n', lineEnding)
     if (!confirmation) {
-      if (!changed || !text.trim()) return
-      if (Array.from(text).length > 10000) {
+      if (!canSave) return
+      if (Array.from(source).length > 10000) {
         setError('Заметка не должна превышать 10 000 символов.')
         return
       }
@@ -81,7 +91,7 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
     setError('')
     try {
       if (confirmation === 'delete') await onDelete(note.id)
-      else await onSave(note.id, text)
+      else await onSave(note.id, source)
       onClose()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Попробуйте ещё раз.')
@@ -93,7 +103,7 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
 
   return (
     <dialog ref={dialog} aria-labelledby={titleId}
-      className="note-editor fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[26px] bg-white p-0 text-shared-ink shadow-2xl"
+      className="shared-modal fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[26px] bg-white p-0 text-shared-ink shadow-2xl"
       onCancel={event => { event.preventDefault(); requestClose() }}>
       <form onSubmit={submit} className="space-y-4 p-4 sm:p-6" aria-busy={pending}>
         <header className="flex items-start justify-between gap-3">
@@ -101,7 +111,7 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
             <h2 id={titleId} className="text-lg font-extrabold">{confirmation === 'delete' ? 'Удалить заметку?' : confirmation === 'discard' ? 'Закрыть без сохранения?' : 'Заметка'}</h2>
             {!confirmation ? <time dateTime={note.createdAt} className="mt-0.5 block font-mono text-xs text-shared-muted">{formatDateCompact(note.createdAt)}</time> : null}
           </div>
-          <button type="button" aria-label="Закрыть" onClick={requestClose} disabled={pending}
+          <button ref={closeButton} type="button" aria-label="Закрыть" onClick={requestClose} disabled={pending}
             className="grid size-11 shrink-0 place-items-center rounded-full bg-[#F1F3FA] text-shared-muted enabled:hover:bg-indigo-100">
             <X className="size-5" />
           </button>
@@ -110,7 +120,8 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
           <p className="px-1 text-sm leading-relaxed text-shared-muted">
             {confirmation === 'delete' ? 'Заметка исчезнет из ленты на всех ваших устройствах.' : 'Изменения в этой заметке будут потеряны.'}
           </p>
-        ) : <div className="space-y-3">
+        ) : null}
+        <div hidden={Boolean(confirmation)} className="space-y-3">
           <div role="group" aria-label="Режим заметки" className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl bg-[#EEF1F8] p-1">
             <button type="button" aria-pressed={view === 'preview'} disabled={pending} onClick={() => setView('preview')} className={viewButton}>Просмотр</button>
             <button type="button" aria-pressed={view === 'source'} disabled={pending} onClick={() => setView('source')} className={viewButton}>Редактировать</button>
@@ -120,14 +131,22 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
               className="thin-scrollbar max-h-[55dvh] min-w-0 overflow-auto overscroll-contain rounded-2xl bg-[#F6F7FB] focus-visible:-outline-offset-2">
               <OpenNotePreview text={text} preview={preview} />
             </section>
-          ) : (
-            <textarea aria-label="Текст заметки" value={text} onChange={event => { setText(event.target.value); setError('') }}
-              readOnly={pending} maxLength={20000}
-              className={'thin-scrollbar block min-h-32 max-h-[50dvh] w-full resize-y rounded-2xl bg-[#F6F7FB] p-3 text-base leading-relaxed sm:p-4'
-                + (originalFormat.shape === 'code' ? ' font-mono [tab-size:4]' : '')} rows={7} />
-          )}
-        </div>}
-        {error ? <p role="alert" className="px-1 text-sm text-shared-error">{error}</p> : null}
+          ) : null}
+          <textarea hidden={view !== 'source'} aria-label="Текст заметки" aria-describedby={error ? errorId : undefined}
+            value={text} onChange={event => { setText(event.target.value); setError('') }}
+            onKeyDown={event => {
+              if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }
+            }}
+            readOnly={pending} maxLength={20000}
+            autoCapitalize={structuredSource ? 'off' : undefined} autoCorrect={structuredSource ? 'off' : undefined}
+            spellCheck={structuredSource ? false : undefined}
+            className={'thin-scrollbar block min-h-32 max-h-[50dvh] w-full resize-y overscroll-contain rounded-2xl bg-[#F6F7FB] p-3 text-base leading-relaxed sm:p-4'
+              + (originalFormat.shape === 'code' ? ' font-mono [tab-size:4]' : '')} rows={7} />
+        </div>
+        {error ? <p id={errorId} role="alert" className="px-1 text-sm text-shared-error">{error}</p> : null}
         <footer className={'flex flex-wrap items-center gap-2 ' + (confirmation ? 'justify-end' : 'justify-between')}>
           {confirmation ? (
             <button ref={cancelButton} type="button" onClick={() => confirm(null)} disabled={pending} className={actionClass + ' bg-[#F1F3FA] enabled:hover:bg-indigo-100'}>
@@ -139,7 +158,7 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
             </button>
           )}
           {confirmation || view === 'source' || changed ? (
-            <button type="submit" disabled={pending || (!confirmation && (!changed || !text.trim()))}
+            <button type="submit" disabled={pending || (!confirmation && !canSave)}
               className={actionClass + (confirmation === 'delete' ? ' bg-shared-error text-white enabled:hover:bg-red-900' : ' bg-shared-ink text-white enabled:hover:bg-indigo-700')}>
               {confirmation === 'delete' ? (pending ? 'Удаляем…' : 'Удалить') : confirmation === 'discard' ? 'Закрыть' : (pending ? 'Сохраняем…' : 'Сохранить')}
             </button>

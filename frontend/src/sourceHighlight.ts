@@ -37,10 +37,20 @@ const highlighter = createHighlighterCore({
   langs: [],
   engine: createJavaScriptRegexEngine(),
 })
+const loadedGrammars = new Map<SourceLanguage, Promise<void>>()
 
 export async function highlightSource(text: string, language: SourceLanguage) {
-  const [syntax, grammar] = await Promise.all([highlighter, loadGrammar[language]()])
-  await syntax.loadLanguage(grammar.default)
+  let grammar = loadedGrammars.get(language)
+  if (!grammar) {
+    grammar = Promise.all([highlighter, loadGrammar[language]()]).then(async ([syntax, module]) => {
+      await syntax.loadLanguage(module.default)
+    }).catch(error => {
+      loadedGrammars.delete(language)
+      throw error
+    })
+    loadedGrammars.set(language, grammar)
+  }
+  const [syntax] = await Promise.all([highlighter, grammar])
   return syntax.codeToTokens(text, {
     lang: language,
     theme: 'github-light',

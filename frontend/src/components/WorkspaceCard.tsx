@@ -273,7 +273,7 @@ export const WorkspaceCard = memo(function WorkspaceCard({ item, index, compact,
   onToggleSelection?: (item: SharedItem) => void
 }) {
   const selection = onToggleSelection ? (
-    <label className={'absolute inset-0 z-10 cursor-pointer rounded-[inherit] ' + (selected ? 'ring-2 ring-[oklch(0.88_0_0)] ring-inset' : '')}>
+    <label className={'absolute inset-0 z-10 cursor-pointer rounded-[inherit] ' + (selected ? 'ring-[3.5px] ring-[oklch(0.88_0_0)] ring-inset' : '')}>
       <input type="checkbox" checked={selected} onChange={() => onToggleSelection(item)} className="peer sr-only"
         aria-label={item.kind === 'file' ? item.fileName : 'Заметка «' + item.text.trim().slice(0, 80) + '»'} />
       <span aria-hidden="true" className={'absolute grid size-7 place-items-center rounded-full border shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-700 '
