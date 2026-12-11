@@ -67,7 +67,7 @@ function useRealtime(userId: string, online: boolean) {
   }, [online, queryClient, userId])
 }
 
-const pageButton = 'min-h-11 rounded-full bg-white px-4 font-semibold text-shared-ink enabled:hover:bg-indigo-50 disabled:opacity-45'
+const pageButton = 'min-h-11 rounded-full bg-shared-panel px-4 font-semibold text-shared-ink ring-1 ring-shared-edge ring-inset enabled:hover:bg-shared-hover disabled:opacity-45'
 const selectPage = (data: ItemsPage) => ({ ...data, items: data.items.map(toSharedItem) })
 const emptyItems: SharedItem[] = []
 
@@ -143,7 +143,7 @@ export function Dashboard({ userId, online, onLogout, loggingOut, logoutError }:
       {items.isError && online ? (
         <div className="text-sm">
           <p className="text-shared-error" role="alert">{data ? 'Не удалось обновить записи.' : 'Не удалось загрузить записи.'} {items.error.message}</p>
-          <button type="button" className="mt-2 min-h-11 rounded-full bg-white px-4 font-semibold disabled:opacity-60"
+          <button type="button" className={'mt-2 ' + pageButton}
             disabled={items.isFetching} onClick={() => void items.refetch()}>
             {items.isFetching ? 'Загрузка…' : 'Повторить'}
           </button>

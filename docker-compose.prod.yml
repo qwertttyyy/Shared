@@ -16,6 +16,7 @@ services:
       timeout: 3s
       retries: 15
   api:
+    image: ${SHARED_API_IMAGE:-shared-api}
     build: ./backend
     restart: unless-stopped
     environment:

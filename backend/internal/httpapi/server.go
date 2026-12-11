@@ -2,6 +2,10 @@ package httpapi
 
 import (
 	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
 	"example.com/shared/backend/internal/auth"
 	"example.com/shared/backend/internal/config"
 	"example.com/shared/backend/internal/ratelimit"
@@ -10,9 +14,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"gorm.io/gorm"
-	"net/http"
-	"strings"
-	"time"
 )
 
 type api struct {
@@ -32,25 +33,34 @@ func NewRouter(db *gorm.DB, files *storage.Local, hub *realtime.Hub, cfg config.
 	if cfg.TrustProxy {
 		clientIP = middleware.ClientIPFromHeader("X-Real-IP")
 	}
-	r.Get("/api/health", func(w http.ResponseWriter, _ *http.Request) { respond(w, 200, map[string]string{"status": "ok"}) })
-	r.With(clientIP, ratelimit.New(5, time.Minute).Middleware).Post("/api/auth/register", a.register)
-	r.With(clientIP, ratelimit.New(10, time.Minute).Middleware).Post("/api/auth/login", a.login)
-	r.Group(func(r chi.Router) {
-		r.Use(a.sessions.Require)
-		r.Get("/api/auth/me", a.me)
-		r.With(a.requireCSRF).Post("/api/auth/logout", a.logout)
-		r.Get("/api/items", a.listItems)
-		r.Get("/api/items/stats", a.itemStats)
-		r.Get("/api/items/{id}", a.getItem)
-		r.With(a.requireCSRF).Post("/api/items/text", a.createText)
-		r.With(a.requireCSRF).Post("/api/items/file", a.createFile)
-		r.With(a.requireCSRF).Post("/api/items/batch-delete", a.deleteItems)
-		r.With(a.requireCSRF).Patch("/api/items/{id}", a.updateText)
-		r.With(a.requireCSRF).Delete("/api/items/{id}", a.deleteText)
-		r.Get("/api/items/{id}/download", a.downloadFile)
-		r.Get("/api/items/{id}/content", a.previewFile)
-		r.Get("/api/items/{id}/text-preview", a.previewTextFile)
-		r.Get("/api/ws", a.websocket)
+	r.Route("/api", func(r chi.Router) {
+		r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
+			respond(w, http.StatusOK, map[string]string{"status": "ok"})
+		})
+
+		r.With(clientIP, ratelimit.New(5, time.Minute).Middleware).Post("/auth/register", a.register)
+		r.With(clientIP, ratelimit.New(10, time.Minute).Middleware).Post("/auth/login", a.login)
+
+		r.Group(func(r chi.Router) {
+			r.Use(a.sessions.Require)
+			r.Get("/auth/me", a.me)
+			r.With(a.requireCSRF).Post("/auth/logout", a.logout)
+
+			r.Get("/items", a.listItems)
+			r.Get("/items/stats", a.itemStats)
+			r.With(a.requireCSRF).Post("/items/text", a.createText)
+			r.With(a.requireCSRF).Post("/items/file", a.createFile)
+			r.With(a.requireCSRF).Post("/items/batch-delete", a.deleteItems)
+
+			r.Get("/items/{id}", a.getItem)
+			r.With(a.requireCSRF).Patch("/items/{id}", a.updateText)
+			r.With(a.requireCSRF).Delete("/items/{id}", a.deleteText)
+			r.Get("/items/{id}/download", a.downloadFile)
+			r.Get("/items/{id}/content", a.previewFile)
+			r.Get("/items/{id}/text-preview", a.previewTextFile)
+
+			r.Get("/ws", a.websocket)
+		})
 	})
 	return r
 }

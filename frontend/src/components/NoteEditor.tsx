@@ -5,7 +5,7 @@ import { NoteContentPreview } from './NoteContentPreview'
 import { useModalDialog } from './useModalDialog'
 
 const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold disabled:opacity-50'
-const viewButton = 'min-h-9 rounded-full px-3 text-[13px] font-bold text-shared-muted aria-pressed:bg-white aria-pressed:text-shared-ink disabled:opacity-60 pointer-coarse:min-h-11 sm:px-4'
+const viewButton = 'min-h-9 rounded-full px-3 text-[13px] font-bold text-shared-muted aria-pressed:bg-shared-panel aria-pressed:shadow-sm aria-pressed:text-shared-ink disabled:opacity-60 pointer-coarse:min-h-11 sm:px-4'
 
 function OpenNotePreview({ text, preview }: { text: string; preview: AnalyzedNote }) {
   if (preview.shape === 'markdown' || preview.shape === 'code') return <NoteContentPreview preview={preview} layout="full" />
@@ -13,7 +13,7 @@ function OpenNotePreview({ text, preview }: { text: string; preview: AnalyzedNot
   return <div className="space-y-3 p-4 sm:p-6">
     {preview.shape === 'color' ? <div aria-hidden="true" className="h-24 rounded-xl" style={{ backgroundColor: preview.hexColor }} /> : null}
     <p dir="auto" className="text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-      {preview.shape === 'link' ? <a href={preview.url} target="_blank" rel="noreferrer" className="text-indigo-700 underline underline-offset-3">{text}</a> : text}
+      {preview.shape === 'link' ? <a href={preview.url} target="_blank" rel="noreferrer" className="text-shared-accent underline underline-offset-3">{text}</a> : text}
     </p>
   </div>
 }
@@ -103,7 +103,7 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
 
   return (
     <dialog ref={dialog} aria-labelledby={titleId}
-      className="shared-modal fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[26px] bg-white p-0 text-shared-ink shadow-2xl"
+      className="shared-modal fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[26px] bg-shared-panel p-0 text-shared-ink shadow-shared-float ring-1 ring-shared-edge"
       onCancel={event => { event.preventDefault(); requestClose() }}>
       <form onSubmit={submit} className="space-y-4 p-4 sm:p-6" aria-busy={pending}>
         <header className="flex items-start justify-between gap-3">
@@ -112,7 +112,7 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
             {!confirmation ? <time dateTime={note.createdAt} className="mt-0.5 block font-mono text-xs text-shared-muted">{formatDateCompact(note.createdAt)}</time> : null}
           </div>
           <button ref={closeButton} type="button" aria-label="Закрыть" onClick={requestClose} disabled={pending}
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-[#F1F3FA] text-shared-muted enabled:hover:bg-indigo-100">
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-shared-field text-shared-muted enabled:hover:bg-shared-hover">
             <X className="size-5" />
           </button>
         </header>
@@ -122,13 +122,13 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
           </p>
         ) : null}
         <div hidden={Boolean(confirmation)} className="space-y-3">
-          <div role="group" aria-label="Режим заметки" className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl bg-[#EEF1F8] p-1">
+          <div role="group" aria-label="Режим заметки" className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl bg-shared-field p-1">
             <button type="button" aria-pressed={view === 'preview'} disabled={pending} onClick={() => setView('preview')} className={viewButton}>Просмотр</button>
             <button type="button" aria-pressed={view === 'source'} disabled={pending} onClick={() => setView('source')} className={viewButton}>Редактировать</button>
           </div>
           {preview ? (
             <section tabIndex={0} aria-label="Содержимое заметки"
-              className="thin-scrollbar max-h-[55dvh] min-w-0 overflow-auto overscroll-contain rounded-2xl bg-[#F6F7FB] focus-visible:-outline-offset-2">
+              className="thin-scrollbar max-h-[55dvh] min-w-0 overflow-auto overscroll-contain rounded-2xl bg-shared-bg focus-visible:-outline-offset-2">
               <OpenNotePreview text={text} preview={preview} />
             </section>
           ) : null}
@@ -143,23 +143,23 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
             readOnly={pending} maxLength={20000}
             autoCapitalize={structuredSource ? 'off' : undefined} autoCorrect={structuredSource ? 'off' : undefined}
             spellCheck={structuredSource ? false : undefined}
-            className={'thin-scrollbar block min-h-32 max-h-[50dvh] w-full resize-y overscroll-contain rounded-2xl bg-[#F6F7FB] p-3 text-base leading-relaxed sm:p-4'
+            className={'thin-scrollbar block min-h-32 max-h-[50dvh] w-full resize-y overscroll-contain rounded-2xl bg-shared-bg p-3 text-base leading-relaxed sm:p-4'
               + (originalFormat.shape === 'code' ? ' font-mono [tab-size:4]' : '')} rows={7} />
         </div>
         {error ? <p id={errorId} role="alert" className="px-1 text-sm text-shared-error">{error}</p> : null}
         <footer className={'flex flex-wrap items-center gap-2 ' + (confirmation ? 'justify-end' : 'justify-between')}>
           {confirmation ? (
-            <button ref={cancelButton} type="button" onClick={() => confirm(null)} disabled={pending} className={actionClass + ' bg-[#F1F3FA] enabled:hover:bg-indigo-100'}>
+            <button ref={cancelButton} type="button" onClick={() => confirm(null)} disabled={pending} className={actionClass + ' bg-shared-field enabled:hover:bg-shared-hover'}>
               Отмена
             </button>
           ) : (
-            <button type="button" onClick={() => confirm('delete')} disabled={pending} className={actionClass + ' text-shared-error enabled:hover:bg-red-50'}>
+            <button type="button" onClick={() => confirm('delete')} disabled={pending} className={actionClass + ' text-shared-error enabled:hover:bg-shared-danger-tint'}>
               <Trash2 className="size-4" /> Удалить
             </button>
           )}
           {confirmation || view === 'source' || changed ? (
             <button type="submit" disabled={pending || (!confirmation && !canSave)}
-              className={actionClass + (confirmation === 'delete' ? ' bg-shared-error text-white enabled:hover:bg-red-900' : ' bg-shared-ink text-white enabled:hover:bg-indigo-700')}>
+              className={actionClass + (confirmation === 'delete' ? ' bg-shared-danger text-white enabled:hover:bg-shared-danger-hover' : ' bg-shared-action text-shared-on-action enabled:hover:bg-shared-action-hover')}>
               {confirmation === 'delete' ? (pending ? 'Удаляем…' : 'Удалить') : confirmation === 'discard' ? 'Закрыть' : (pending ? 'Сохраняем…' : 'Сохранить')}
             </button>
           ) : null}

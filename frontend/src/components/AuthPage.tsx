@@ -3,9 +3,10 @@ import { useMutation } from '@tanstack/react-query'
 import { api, type Session } from '../api'
 import { AppTitle } from './AppTitle'
 import { InstallAppButton } from './PwaControls'
+import { ThemeSelect } from './ThemeSelect'
 
 const minPasswordLength = 6
-const inputClass = 'min-h-11 min-w-0 rounded-2xl bg-[#F1F3FA] px-4 text-base text-shared-ink'
+const inputClass = 'min-h-11 min-w-0 rounded-2xl bg-shared-field px-4 text-base text-shared-ink'
 
 export function AuthPage({ online, onAuth }: { online: boolean; onAuth: (session: Session) => void }) {
   const [registering, setRegistering] = useState(false)
@@ -45,7 +46,8 @@ export function AuthPage({ online, onAuth }: { online: boolean; onAuth: (session
 
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-12">
-      <div className="w-full max-w-[340px] rounded-[30px] bg-white p-7 shadow-[0_18px_45px_-20px_rgba(20,22,31,0.10)] ring-1 ring-shared-ink/5">
+      <div className="relative w-full max-w-[340px] rounded-[30px] bg-shared-panel p-7 shadow-shared-panel ring-1 ring-shared-edge">
+        <div className="absolute top-3 right-3"><ThemeSelect /></div>
         <AppTitle className="justify-center text-2xl" />
         {!online ? (
           <p className="mt-3 text-center text-sm text-shared-muted" role="status">Для входа нужно подключение к интернету.</p>
@@ -70,7 +72,7 @@ export function AuthPage({ online, onAuth }: { online: boolean; onAuth: (session
             </label>
           ) : null}
           {error ? <p className="text-sm text-shared-error" role="alert">{error}</p> : null}
-          <button className="min-h-11 rounded-full bg-shared-ink px-4 text-sm font-bold text-white transition-colors enabled:hover:bg-indigo-600 disabled:opacity-60"
+          <button className="min-h-11 rounded-full bg-shared-action px-4 text-sm font-bold text-shared-on-action transition-colors enabled:hover:bg-shared-action-hover disabled:opacity-60"
             type="submit" disabled={mutation.isPending}>
             {registering ? 'Создать аккаунт' : 'Войти'}
           </button>
@@ -79,7 +81,7 @@ export function AuthPage({ online, onAuth }: { online: boolean; onAuth: (session
           type="button" disabled={mutation.isPending} onClick={switchMode}>
           {registering ? 'Войти' : 'Зарегистрироваться'}
         </button>
-        <InstallAppButton className="mt-1 min-h-11 w-full rounded-full bg-[#F1F3FA] px-4 text-sm font-semibold hover:bg-indigo-50" />
+        <InstallAppButton className="mt-1 min-h-11 w-full rounded-full bg-shared-field px-4 text-sm font-semibold hover:bg-shared-hover" />
       </div>
     </main>
   )

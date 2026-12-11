@@ -1,5 +1,6 @@
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+import githubDark from '@shikijs/themes/github-dark-default'
 import githubLight from '@shikijs/themes/github-light'
 import type { SourceLanguage } from './textPreviewFormats'
 
@@ -33,7 +34,7 @@ const loadGrammar = {
 } satisfies Record<SourceLanguage, () => Promise<unknown>>
 
 const highlighter = createHighlighterCore({
-  themes: [githubLight],
+  themes: [githubLight, githubDark],
   langs: [],
   engine: createJavaScriptRegexEngine(),
 })
@@ -51,10 +52,15 @@ export async function highlightSource(text: string, language: SourceLanguage) {
     loadedGrammars.set(language, grammar)
   }
   const [syntax] = await Promise.all([highlighter, grammar])
-  return syntax.codeToTokens(text, {
+  const lines = syntax.codeToTokensWithThemes(text, {
     lang: language,
-    theme: 'github-light',
+    themes: { light: githubLight.name, dark: githubDark.name },
     tokenizeMaxLineLength: 2000,
     tokenizeTimeLimit: 250,
-  }).tokens
+  })
+  return lines.map(line => line.map(({ content, variants }) => ({
+    content,
+    light: variants.light.color,
+    dark: variants.dark.color,
+  })))
 }

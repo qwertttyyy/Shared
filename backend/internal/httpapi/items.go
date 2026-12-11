@@ -2,13 +2,7 @@ package httpapi
 
 import (
 	"errors"
-	"example.com/shared/backend/internal/auth"
-	"example.com/shared/backend/internal/model"
 	"fmt"
-	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 	"io"
 	"mime"
 	"net/http"
@@ -16,6 +10,13 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"example.com/shared/backend/internal/auth"
+	"example.com/shared/backend/internal/model"
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const pageSize = 20

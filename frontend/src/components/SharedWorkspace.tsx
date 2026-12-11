@@ -8,6 +8,7 @@ import { ImageLightbox } from './ImageLightbox'
 import { NoteEditor } from './NoteEditor'
 import { InstallAppButton } from './PwaControls'
 import { TextFilePreview } from './TextFilePreview'
+import { ThemeSelect } from './ThemeSelect'
 import { WorkspaceCard } from './WorkspaceCard'
 import { WorkspaceComposer, composerLayoutTransition, type SaveDraft } from './WorkspaceComposer'
 
@@ -35,7 +36,8 @@ function subscribeToDesktop(onChange: () => void) {
   return () => query.removeEventListener('change', onChange)
 }
 
-const headerButton = 'inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-shared-muted shadow-[0_4px_16px_rgba(20,22,31,0.05)] transition-colors enabled:hover:text-shared-ink disabled:opacity-60 pointer-coarse:min-h-11'
+const headerButton = 'inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold ring-1 ring-shared-edge ring-inset transition-colors enabled:hover:text-shared-ink disabled:opacity-60 pointer-coarse:min-h-11'
+const defaultHeaderButton = headerButton + ' bg-shared-panel text-shared-muted enabled:hover:bg-shared-hover'
 const viewPreference = 'shared.entry-view'
 
 function prefersList() {
@@ -93,15 +95,16 @@ export default function SharedWorkspace({ items, online, loading, saving, onSave
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className={'mx-auto min-h-dvh w-full max-w-[900px] px-4 pt-6 selection:bg-indigo-500/20 md:px-8 md:pt-10 ' + (selection ? 'pb-28' : 'pb-16')}
+      <main className={'mx-auto min-h-dvh w-full max-w-[900px] px-4 pt-6 md:px-8 md:pt-10 ' + (selection ? 'pb-28' : 'pb-16')}
         onKeyDown={event => {
           if (event.key === 'Escape' && selection && !event.defaultPrevented) finishSelection()
         }}>
         <header className="mb-7 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <AppTitle className="text-[21px]" />
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <InstallAppButton className={headerButton} />
-            <button type="button" disabled={loggingOut || saving} onClick={onLogout} className={headerButton}>
+            <InstallAppButton className={defaultHeaderButton} />
+            <ThemeSelect />
+            <button type="button" disabled={loggingOut || saving} onClick={onLogout} className={defaultHeaderButton}>
               {loggingOut ? 'Выходим…' : 'Выйти'}
               <LogOut className="size-3.5" />
             </button>
@@ -122,13 +125,13 @@ export default function SharedWorkspace({ items, online, loading, saving, onSave
               <div className="flex items-center gap-2">
                 <button type="button" disabled={!selection && !items.length}
                   onClick={() => selection ? setSelection(null) : setSelection(new Map())}
-                  className={headerButton + (selection ? ' bg-[#DED8F7]! text-shared-ink hover:bg-[#D2C8F3]!' : ' hover:bg-[#F0EDFA]')}>
+                  className={selection ? headerButton + ' bg-shared-selected text-shared-ink enabled:hover:bg-shared-selected-hover' : defaultHeaderButton}>
                   {!selection ? <CircleCheck className="size-4" /> : null}
                   {selection ? 'Отмена' : 'Выбрать'}
                 </button>
                 <button type="button" onClick={toggleView}
                   aria-label={listView ? 'Показать плитки' : 'Показать список'}
-                  className={headerButton + ' hover:bg-[#F0EDFA]'}>
+                  className={defaultHeaderButton}>
                   {listView ? <Grid2X2 className="size-4" /> : <List className="size-4" />}
                   {listView ? 'Плитки' : 'Список'}
                 </button>
@@ -153,10 +156,10 @@ export default function SharedWorkspace({ items, online, loading, saving, onSave
         </LayoutGroup>
         {selection ? (
           <div role="group" aria-label="Выбранные записи"
-            className="workspace-bottom-bar fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center justify-between gap-2 rounded-[24px] bg-white p-2 pl-4 shadow-[0_12px_32px_rgba(20,22,31,0.16)] ring-1 ring-shared-ink/8">
+            className="workspace-bottom-bar fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center justify-between gap-2 rounded-[24px] bg-shared-panel p-2 pl-4 shadow-shared-float ring-1 ring-shared-edge">
             <span role="status" className="text-sm font-bold text-shared-ink">Выбрано {selection.size}</span>
             <button type="button" disabled={!selection.size || !online || loggingOut} onClick={() => setConfirmingDelete(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-shared-error px-4 text-sm font-bold text-white enabled:hover:bg-red-900 disabled:bg-[#F1F3FA] disabled:text-shared-muted">
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-shared-danger px-4 text-sm font-bold text-white enabled:hover:bg-shared-danger-hover disabled:bg-shared-field disabled:text-shared-muted">
               <Trash2 className="size-4" /> Удалить
             </button>
           </div>

@@ -4,6 +4,7 @@ import { api } from './api'
 import { AppTitle } from './components/AppTitle'
 import { AuthPage } from './components/AuthPage'
 import { Dashboard } from './Dashboard'
+import { ThemeSelect } from './components/ThemeSelect'
 
 const isOnline = () => onlineManager.isOnline()
 
@@ -34,10 +35,11 @@ export default function App() {
             Нет подключения к интернету. Shared загрузит записи, когда связь восстановится.
           </p>
         )}
-        <button className="min-h-11 rounded-full bg-white px-4 text-sm font-bold" type="button"
+        <button className="min-h-11 rounded-full bg-shared-panel px-4 text-sm font-bold ring-1 ring-shared-edge ring-inset enabled:hover:bg-shared-hover" type="button"
           disabled={session.isFetching} onClick={() => void session.refetch()}>
           {session.isFetching ? 'Подключаемся…' : 'Повторить'}
         </button>
+        <div className="justify-self-center"><ThemeSelect /></div>
       </main>
     )
   }

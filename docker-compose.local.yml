@@ -4,8 +4,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-shared}
-      POSTGRES_USER: ${POSTGRES_USER:-shared}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shared_local_dev}
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+    ports:
+      - 127.0.0.1:${DB_EXTERNAL_PORT:-5467}:5432
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -17,7 +19,7 @@ services:
     build: ./backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-shared}:${POSTGRES_PASSWORD:-shared_local_dev}@db:5432/${POSTGRES_DB:-shared}?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@db:5432/${POSTGRES_DB:-shared}?sslmode=disable
       PORT: "8080"
       UPLOAD_DIR: /uploads
       PUBLIC_ORIGIN: http://localhost:5173

@@ -2,11 +2,12 @@ package httpapi
 
 import (
 	"context"
-	"example.com/shared/backend/internal/auth"
-	"github.com/coder/websocket"
 	"net/http"
 	"strings"
 	"time"
+
+	"example.com/shared/backend/internal/auth"
+	"github.com/coder/websocket"
 )
 
 func (a *api) websocket(w http.ResponseWriter, r *http.Request) {

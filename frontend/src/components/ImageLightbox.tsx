@@ -30,7 +30,7 @@ export function ImageLightbox({ item, imageUrl, onClose }: {
         </button>
       </div>
       {failed ? (
-        <p className="rounded-2xl bg-shared-ink p-5 text-center text-sm" role="alert">Не удалось открыть изображение.</p>
+        <p className="rounded-2xl bg-shared-panel p-5 text-center text-sm text-shared-error" role="alert">Не удалось открыть изображение.</p>
       ) : (
         <motion.img initial={{ scale: 0.94, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.94, opacity: 0 }} src={imageUrl} alt={item.caption || item.fileName} decoding="async"

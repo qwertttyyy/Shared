@@ -69,7 +69,7 @@ bash scripts/deploy.sh
 
 Если Nginx раздаёт фронтенд из другого каталога, передайте путь через `SHARED_DOCROOT`.
 
-Скрипт собирает интерфейс через Docker Buildx, запускает сервисы из `docker-compose.prod.yml` и публикует сборку после проверки готовности API.
+При ручном запуске скрипт собирает приложение на VPS. В режиме CI скрипт получает путь к готовой сборке фронтенда и ссылку на образ API по digest, запускает сервисы из `docker-compose.prod.yml` и публикует статику после проверки готовности API.
 
 При первом развёртывании установите [конфиг Nginx](deploy/nginx/shared.conf), укажите свой домен в `server_name` и проверьте настройки перед перезагрузкой. Для существующего сайта перенесите настройки `/sw.js`, `/manifest.webmanifest` и `/icons/` в HTTPS-конфиг, сохранив настройки TLS. При смене порта API сопоставьте `API_HOST_PORT` с `proxy_pass`. Если задан `SHARED_DOCROOT`, укажите тот же каталог в директиве `root`.
 
@@ -103,7 +103,9 @@ curl -fsSI https://shared.example.com/icons/app-192.png
 
 ### CI/CD через GitHub Actions
 
-Workflow [CI/CD](.github/workflows/ci-cd.yml) запускает тесты Go, тесты фронтенда и production-сборку на PR в `main` и на обновлениях `main`. После успешных проверок обновление `main` запускает деплой на VPS. Для повторного запуска выберите **Actions → CI/CD → Run workflow** и ветку `main`.
+Workflow [CI/CD](.github/workflows/ci-cd.yml) запускает тесты Go, тесты фронтенда и production-сборку фронтенда на PR в `main` и на обновлениях `main`. При успешном обновлении `main` GitHub Actions сохраняет `frontend/dist` как артефакт и публикует образ API в `ghcr.io/<владелец>/<репозиторий>-api:<коммит>`.
+
+На VPS Docker скачивает образ по digest, а GitHub Actions передаёт готовый фронтенд для публикации в действующий каталог Nginx. Для GHCR используется временный `GITHUB_TOKEN` текущего запуска. Переменные и секреты SSH ниже подходят для этой схемы. Для повторного запуска выберите **Actions → CI/CD → Run workflow** и ветку `main`.
 
 Перед первым обновлением `main` откройте **Settings → Environments**, создайте окружение `production` и в **Deployment branches and tags** разрешите деплой только с ветки `main`. Добавьте переменные и секреты в это окружение. [Настройка окружений GitHub](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
@@ -130,7 +132,7 @@ ssh-keygen -t ed25519 -C shared-actions -N '' -f ~/.ssh/shared_actions
 
 В существующей копии под пользователем деплоя проверьте, что `git ls-remote origin refs/heads/main` выполняется без запроса пароля. Публичный репозиторий можно читать через HTTPS. Для приватного репозитория используйте отдельный GitHub Deploy key на VPS с доступом только на чтение.
 
-Рабочая копия на VPS должна быть чистой и находиться на ветке `main`. Скрипт использует действующий `.env.prod`, проверяет, что протестированный коммит по-прежнему является вершиной `main`, и запускает штатный деплой. После публикации GitHub Actions проверяет публичный API, service worker и манифест.
+Рабочая копия на VPS должна быть чистой и находиться на ветке `main`. Скрипт использует действующий `.env.prod`, проверяет, что протестированный коммит по-прежнему является вершиной `main`, и запускает штатный деплой. После публикации GitHub Actions проверяет публичный API и манифест PWA и сравнивает опубликованный service worker с файлом из артефакта.
 
 Для ручного обновления из SSH используйте `git pull --ff-only origin main` и `bash scripts/deploy.sh` в той же рабочей копии в паузе между автоматическими деплоями.
 

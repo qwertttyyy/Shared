@@ -3,7 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f6f7fb" />
+    <script>
+      // Apply the stored scheme before the stylesheet and React render.
+      (() => {
+        const root = document.documentElement
+        let preference
+        try { preference = localStorage.getItem('shared.theme') } catch { /* Use the system scheme. */ }
+        if (preference === 'light' || preference === 'dark') root.dataset.themePreference = preference
+        const theme = root.dataset.themePreference || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        root.dataset.theme = theme
+        if (theme === 'dark') document.querySelector('meta[name="theme-color"]').content = '#111019'
+      })()
+    </script>
     <meta name="application-name" content="Shared" />
     <title>Shared</title>
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />

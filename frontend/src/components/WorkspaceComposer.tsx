@@ -108,7 +108,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
   const pasteButton = (
     <button type="button" disabled={locked || pasting} onClick={() => void pasteFromClipboard()}
       aria-label={clipboardLabel} title={clipboardLabel} aria-busy={pasting}
-      className="grid size-11 shrink-0 place-items-center rounded-full bg-[#F0EDFA] text-[#413477] transition-colors enabled:hover:bg-[#E3DCF6] disabled:opacity-60">
+      className="grid size-11 shrink-0 place-items-center rounded-full bg-shared-selected text-shared-accent transition-colors enabled:hover:bg-shared-selected-hover disabled:opacity-60">
       <Clipboard className="size-4" aria-hidden="true" />
     </button>
   )
@@ -116,7 +116,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
   const attachButton = (
     <button type="button" disabled={locked} onClick={() => fileInput.current?.click()}
       aria-label="Прикрепить файл" title="Прикрепить файл"
-      className="grid size-11 shrink-0 place-items-center rounded-full bg-[#F1F3FA] text-indigo-600 transition-colors enabled:hover:bg-[#E4E8F5] disabled:opacity-60">
+      className="grid size-11 shrink-0 place-items-center rounded-full bg-shared-field text-shared-accent transition-colors enabled:hover:bg-shared-hover disabled:opacity-60">
       <Paperclip className="size-4" aria-hidden="true" />
     </button>
   )
@@ -221,8 +221,8 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
 
   return (
     <motion.section layout layoutDependency={layoutDependency} transition={composerLayoutTransition}
-      style={{ borderRadius: 30, boxShadow: '0 14px 40px -14px rgba(20, 22, 31, 0.09)' }}
-      className="mb-9 overflow-clip bg-white p-2.5 outline-1 outline-shared-ink/5 md:p-3"
+      style={{ borderRadius: 30 }}
+      className="mb-9 overflow-clip bg-shared-panel p-2.5 shadow-shared-panel ring-1 ring-shared-edge ring-inset md:p-3"
       aria-label="Добавить запись">
       <input ref={fileInput} type="file" hidden multiple onChange={event => {
         if (event.target.files) attachFiles(event.target.files)
@@ -231,7 +231,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
 
       {dragging && !locked && !previewOpen ? createPortal(
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-shared-bg/80 backdrop-blur-md">
-          <span className="grid size-28 place-items-center rounded-full border-2 border-dashed border-indigo-500/60 bg-white text-indigo-600 shadow-2xl">
+          <span className="grid size-28 place-items-center rounded-full border-2 border-dashed border-shared-focus/70 bg-shared-panel text-shared-accent shadow-shared-float">
             <Paperclip className="size-9 motion-safe:animate-bounce" />
           </span>
         </div>,
@@ -243,8 +243,8 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
         <div inert={expanded} className="workspace-composer-panel flex items-center gap-2">
             <button ref={noteButton} type="button" disabled={locked} onClick={() => setOpen(true)}
               aria-expanded={expanded} aria-controls={formId}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-full px-3.5 py-2 text-left text-[15.5px] font-medium text-[#6B7188] transition-colors enabled:hover:text-shared-ink">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#F1F3FA] text-shared-ink">
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-full px-3.5 py-2 text-left text-[15.5px] font-medium text-shared-muted transition-colors enabled:hover:text-shared-ink">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-shared-field text-shared-ink">
                 <Plus className="size-4" />
               </span>
               Заметка
@@ -264,15 +264,15 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
                   event.currentTarget.form?.requestSubmit()
                 }
               }}
-              className="w-full resize-y rounded-xl bg-transparent px-2 py-1 text-[16.5px] leading-relaxed placeholder:text-[#6B7188]" />
+              className="w-full resize-y rounded-xl bg-transparent px-2 py-1 text-[16.5px] leading-relaxed placeholder:text-shared-muted" />
 
             {attachments.length ? (
               <ul className="mt-1 mb-2 flex flex-wrap gap-2 px-2" aria-label="Прикреплённые файлы">
                 {attachments.map(({ id, file }) => (
-                  <li key={id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#DCE8FF] pl-3 text-[12.5px] font-semibold text-[#153E90]">
+                  <li key={id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-shared-blue-chip pl-3 text-[12.5px] font-semibold text-shared-blue-chip-ink">
                     <span className="max-w-[180px] truncate" title={file.name}>{file.name}</span>
                     <button type="button" disabled={locked} onClick={() => { removeAttachment(id); setError('') }}
-                      aria-label={'Убрать файл ' + file.name} className="grid size-9 shrink-0 place-items-center rounded-full enabled:hover:bg-black/10">
+                      aria-label={'Убрать файл ' + file.name} className="grid size-9 shrink-0 place-items-center rounded-full enabled:hover:bg-current/10">
                       <X className="size-3.5" />
                     </button>
                   </li>
@@ -289,12 +289,12 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
               <div className="flex items-center gap-2">
                 {!canSave ? (
                   <button type="button" disabled={locked} onClick={closeComposer} aria-label="Свернуть"
-                    className="grid size-11 place-items-center rounded-full text-shared-muted enabled:hover:bg-[#F3F5FB]">
+                    className="grid size-11 place-items-center rounded-full text-shared-muted enabled:hover:bg-shared-hover">
                     <X className="size-4" />
                   </button>
                 ) : null}
                 <button type="submit" disabled={!canSave || locked || pasting}
-                  className="min-h-11 rounded-full bg-shared-ink px-4 text-[13.5px] font-bold text-white transition-colors enabled:hover:bg-indigo-600 disabled:bg-[#EEF0F7] disabled:text-shared-muted sm:px-5">
+                  className="min-h-11 rounded-full bg-shared-action px-4 text-[13.5px] font-bold text-shared-on-action transition-colors enabled:hover:bg-shared-action-hover disabled:bg-shared-field disabled:text-shared-muted sm:px-5">
                   {saving ? 'Сохраняем…' : 'Сохранить'}
                 </button>
               </div>

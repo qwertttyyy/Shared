@@ -2,13 +2,14 @@ package httpapi
 
 import (
 	"errors"
+	"net/http"
+	"strings"
+	"unicode/utf8"
+
 	"example.com/shared/backend/internal/auth"
 	"example.com/shared/backend/internal/model"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-	"net/http"
-	"strings"
-	"unicode/utf8"
 )
 
 type credentials struct {

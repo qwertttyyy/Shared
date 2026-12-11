@@ -6,13 +6,14 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
-	"example.com/shared/backend/internal/model"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 	"math"
 	"net/http"
 	"strings"
 	"time"
+
+	"example.com/shared/backend/internal/model"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const CookieName = "shared_session"

@@ -40,7 +40,7 @@ export function DeleteSelectionDialog({ selection, online, onDelete, onDismiss, 
 
   return (
     <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId}
-      className="shared-modal fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-[26px] bg-white p-0 text-shared-ink shadow-2xl"
+      className="shared-modal fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-[26px] bg-shared-panel p-0 text-shared-ink shadow-shared-float ring-1 ring-shared-edge"
       onCancel={event => { event.preventDefault(); if (!submitting.current) onDismiss() }}>
       <form onSubmit={submit} className="space-y-4 p-5 sm:p-6" aria-busy={pending}>
         <h2 id={titleId} className="text-lg font-extrabold">
@@ -54,9 +54,9 @@ export function DeleteSelectionDialog({ selection, online, onDelete, onDismiss, 
         {!online && !error ? <p role="status" className="text-sm text-shared-muted">Подключитесь к интернету, чтобы удалить записи.</p> : null}
         <footer className="flex flex-wrap justify-end gap-2">
           <button ref={cancelButton} type="button" disabled={pending} onClick={onDismiss}
-            className={actionClass + ' bg-[#F1F3FA] enabled:hover:bg-indigo-100'}>Отмена</button>
+            className={actionClass + ' bg-shared-field enabled:hover:bg-shared-hover'}>Отмена</button>
           <button type="submit" disabled={pending || !online}
-            className={actionClass + ' bg-shared-error text-white enabled:hover:bg-red-900'}>{pending ? 'Удаляем…' : 'Удалить'}</button>
+            className={actionClass + ' bg-shared-danger text-white enabled:hover:bg-shared-danger-hover'}>{pending ? 'Удаляем…' : 'Удалить'}</button>
         </footer>
       </form>
     </dialog>

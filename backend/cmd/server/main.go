@@ -3,6 +3,13 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
 	"example.com/shared/backend/internal/config"
 	"example.com/shared/backend/internal/httpapi"
 	"example.com/shared/backend/internal/migrations"
@@ -10,12 +17,6 @@ import (
 	"example.com/shared/backend/internal/storage"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"log/slog"
-	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
-	"time"
 )
 
 func main() {

@@ -8,7 +8,44 @@
   --color-shared-bg: #f6f7fb;
   --color-shared-ink: #14161f;
   --color-shared-muted: #5c6175;
+  --color-shared-panel: #ffffff;
+  --color-shared-edge: #dfe3ef;
+  --color-shared-field: #f1f3fa;
+  --color-shared-hover: #e8ebf7;
+  --color-shared-accent: #4338ca;
+  --color-shared-action: #14161f;
+  --color-shared-action-hover: #4f46e5;
+  --color-shared-on-action: #ffffff;
+  --color-shared-selected: #e6e0fa;
+  --color-shared-selected-hover: #dbd3f7;
+  --color-shared-check: #797487;
+  --color-shared-focus: #4f46e5;
   --color-shared-error: #a12636;
+  --color-shared-danger: #a12636;
+  --color-shared-danger-hover: #881f30;
+  --color-shared-danger-tint: #fff0f2;
+  --color-shared-code: #f8f9fd;
+  --color-shared-code-chip: #edf1fa;
+  --color-shared-amber: #fff1c2;
+  --color-shared-amber-ink: #2d2408;
+  --color-shared-amber-muted: #7d6b28;
+  --color-shared-rose: #ffe5de;
+  --color-shared-rose-ink: #36160e;
+  --color-shared-rose-muted: #8c4a3b;
+  --color-shared-lilac: #ece6ff;
+  --color-shared-lilac-ink: #211545;
+  --color-shared-lilac-muted: #66549e;
+  --color-shared-jade: #daf6e8;
+  --color-shared-jade-ink: #0a3f2b;
+  --color-shared-jade-muted: #276e53;
+  --color-shared-blue: #dce8ff;
+  --color-shared-blue-ink: #102a66;
+  --color-shared-blue-muted: #3e5fa8;
+  --color-shared-blue-chip: #eaf0ff;
+  --color-shared-blue-chip-ink: #234589;
+
+  --shadow-shared-panel: 0 14px 40px -14px rgb(20 22 31 / 9%);
+  --shadow-shared-float: 0 12px 32px rgb(20 22 31 / 16%);
 }
 
 @layer base {
@@ -19,6 +56,53 @@
     color: var(--color-shared-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    --shared-scrim: rgb(20 22 31 / 36%);
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    background: radial-gradient(ellipse 52rem 31rem at 50% 0, #211b32, transparent) no-repeat var(--color-shared-bg);
+    --color-shared-bg: #111019;
+    --color-shared-ink: #f1eef9;
+    --color-shared-muted: #b0aac3;
+    --color-shared-panel: #1d1b29;
+    --color-shared-edge: #383449;
+    --color-shared-field: #282538;
+    --color-shared-hover: #353149;
+    --color-shared-accent: #c9b9ff;
+    --color-shared-action: #c9b9ff;
+    --color-shared-action-hover: #dcd0ff;
+    --color-shared-on-action: #221736;
+    --color-shared-selected: #413557;
+    --color-shared-selected-hover: #50416a;
+    --color-shared-check: #a39ab9;
+    --color-shared-focus: #c9b9ff;
+    --color-shared-error: #ffabba;
+    --color-shared-danger: #a1324c;
+    --color-shared-danger-hover: #b93e58;
+    --color-shared-danger-tint: #3a2431;
+    --color-shared-code: #141824;
+    --color-shared-code-chip: #252a3b;
+    --color-shared-amber: #2b241f;
+    --color-shared-amber-ink: #ffe5b6;
+    --color-shared-amber-muted: #cbb48d;
+    --color-shared-rose: #302129;
+    --color-shared-rose-ink: #ffddd9;
+    --color-shared-rose-muted: #d4a9ab;
+    --color-shared-lilac: #282239;
+    --color-shared-lilac-ink: #ebdfff;
+    --color-shared-lilac-muted: #baacd7;
+    --color-shared-jade: #192b29;
+    --color-shared-jade-ink: #ceefdf;
+    --color-shared-jade-muted: #a5c9b6;
+    --color-shared-blue: #1e2940;
+    --color-shared-blue-ink: #dce9ff;
+    --color-shared-blue-muted: #adbfdf;
+    --color-shared-blue-chip: #283650;
+    --color-shared-blue-chip-ink: #bdcfff;
+    --shadow-shared-panel: 0 14px 40px -14px rgb(0 0 0 / 48%);
+    --shadow-shared-float: 0 16px 40px rgb(0 0 0 / 45%);
+    --shared-scrim: rgb(7 5 13 / 70%);
   }
 
   button:not(:disabled) { cursor: pointer; }
@@ -27,8 +111,12 @@
     touch-action: manipulation;
   }
   :focus-visible {
-    outline: 2px solid var(--color-indigo-600);
+    outline: 2px solid var(--color-shared-focus);
     outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--color-shared-selected);
+    color: var(--color-shared-ink);
   }
 
   html:has(.shared-modal[open]) {
@@ -41,15 +129,18 @@
 
 .thin-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgb(128 128 128 / 24%) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-shared-muted) 50%, transparent) transparent;
 }
 
 .shared-modal {
   overscroll-behavior: contain;
 }
 
-.shared-modal::backdrop { background: rgb(20 22 31 / 36%); }
+.shared-modal::backdrop { background: var(--shared-scrim); }
 .image-lightbox::backdrop { background: transparent; }
+
+.syntax-token { color: var(--syntax-light, inherit); }
+[data-theme="dark"] .syntax-token { color: var(--syntax-dark, inherit); }
 
 .workspace-bottom-bar {
   inset-inline-end: calc(1rem + var(--modal-scrollbar-width, 0px));
@@ -92,29 +183,29 @@
 .markdown-preview ol { list-style: decimal; }
 .markdown-preview :where(ul, ol) { padding-inline-start: 1.5em; }
 .markdown-preview li + li { margin-block-start: 0.3em; }
-.markdown-preview :where(a, .markdown-link-text) { color: var(--color-indigo-700); text-decoration: underline; text-underline-offset: 0.2em; }
+.markdown-preview :where(a, .markdown-link-text) { color: var(--color-shared-accent); text-decoration: underline; text-underline-offset: 0.2em; }
 
 .markdown-preview blockquote {
-  border-inline-start: 3px solid #b9c8ec;
+  border-inline-start: 3px solid var(--color-shared-edge);
   padding-inline-start: 1em;
   color: var(--color-shared-muted);
 }
 
 .markdown-preview :where(blockquote, li) > * + * { margin-block-start: 0.65em; }
-.markdown-preview hr { border-color: #e1e7f4; }
+.markdown-preview hr { border-color: var(--color-shared-edge); }
 
 .markdown-preview :not(pre) > code {
   border-radius: 0.35rem;
-  background: #edf1fa;
+  background: var(--color-shared-code-chip);
   padding: 0.12em 0.35em;
   font-size: 0.88em;
 }
 
 .markdown-preview pre {
   overflow-x: auto;
-  border: 1px solid #e1e7f4;
+  border: 1px solid var(--color-shared-edge);
   border-radius: 0.9rem;
-  background: #f8f9fd;
+  background: var(--color-shared-code);
   padding: 0.85rem 1rem;
   font-size: 0.8125rem;
   line-height: 1.65;
@@ -130,6 +221,6 @@
 .markdown-preview--inline pre { padding: 0.65rem 0.8rem; font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-transparency: reduce) {
-  .glass-image-controls { background: white; backdrop-filter: none; }
+  .glass-image-controls { background: var(--color-shared-panel); backdrop-filter: none; }
   .glass-lightbox { background: #14161f; backdrop-filter: none; }
 }
