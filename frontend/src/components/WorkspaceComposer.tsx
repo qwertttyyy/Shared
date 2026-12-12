@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Clipboard, Paperclip, Plus, X } from 'lucide-react'
-import { motion } from 'motion/react'
-
 import type { UploadProgress } from '../api'
 
 type Attachment = { id: number; file: File }
@@ -29,10 +27,6 @@ const fileLimit = fileLimitMiB * 1024 * 1024
 const noteLimit = 10000
 const captionLimit = 500
 const clipboardLabel = 'Вставить из буфера обмена'
-
-export const composerLayoutTransition = {
-  layout: { type: 'spring', stiffness: 360, damping: 38 },
-} as const
 
 async function readClipboard() {
   const clipboard = navigator.clipboard
@@ -73,9 +67,6 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
   const locked = saving || disabled
   const canSave = Boolean(text.trim() || attachments.length)
   const expanded = open || canSave
-  // The field has a fixed row count, so ordinary keystrokes don't change the layout.
-  const layoutDependency = useMemo(() => ({ expanded, canSave, attachments, error, saving }),
-    [expanded, canSave, attachments, error, saving])
   const fieldLabel = attachments.length ? 'Подпись к файлу' : 'Заметка'
   const placeholder = attachments.length > 1 ? 'Подпись ко всем файлам' : fieldLabel
   const uploadPosition = upload && upload.total > 1 ? `Файл ${upload.index} из ${upload.total} · ` : ''
@@ -236,9 +227,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
   }
 
   return (
-    <motion.section layout layoutDependency={layoutDependency} transition={composerLayoutTransition}
-      style={{ borderRadius: 30 }}
-      className="mb-9 overflow-clip bg-shared-panel p-2.5 shadow-shared-panel ring-1 ring-shared-edge ring-inset md:p-3"
+    <section className="mb-9 overflow-clip rounded-[30px] bg-shared-panel p-2.5 shadow-shared-panel ring-1 ring-shared-edge ring-inset md:p-3"
       aria-label="Добавить запись">
       <input ref={fileInput} type="file" hidden multiple onChange={event => {
         if (event.target.files) attachFiles(event.target.files)
@@ -248,92 +237,95 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
       {dragging && !locked && !previewOpen ? createPortal(
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-shared-bg/80 backdrop-blur-md">
           <span className="grid size-28 place-items-center rounded-full border-2 border-dashed border-shared-focus/70 bg-shared-panel text-shared-accent shadow-shared-float">
-            <Paperclip className="size-9 motion-safe:animate-bounce" />
+            <Paperclip className="size-9" />
           </span>
         </div>,
         document.body,
       ) : null}
 
-      {/* Position-only layout compensates for the surrounding card's scale. */}
-      <motion.div layout="position" layoutDependency={layoutDependency} transition={composerLayoutTransition} className="relative">
-        <div inert={expanded} className="workspace-composer-panel flex items-center gap-2">
-            <button ref={noteButton} type="button" disabled={locked} onClick={() => setOpen(true)}
-              aria-expanded={expanded} aria-controls={formId}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-full px-3.5 py-2 text-left text-[15.5px] font-medium text-shared-muted transition-colors enabled:hover:text-shared-ink">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-shared-field text-shared-ink">
-                <Plus className="size-4" />
-              </span>
-              Заметка
-            </button>
-            {pasteButton}
-            {attachButton}
+      <div className="relative">
+        <div inert={expanded} className="workspace-composer-panel absolute inset-x-0 top-0 flex items-center gap-2">
+          <button ref={noteButton} type="button" disabled={locked} onClick={() => setOpen(true)}
+            aria-expanded={expanded} aria-controls={formId}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-full px-3.5 py-2 text-left text-[15.5px] font-medium text-shared-muted transition-colors enabled:hover:text-shared-ink">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-shared-field text-shared-ink">
+              <Plus className="size-4" />
+            </span>
+            Заметка
+          </button>
+          {pasteButton}
+          {attachButton}
         </div>
-        <form id={formId} inert={!expanded} className="workspace-composer-panel p-1.5" onSubmit={submit} aria-busy={saving}>
-            <textarea ref={editor} value={text} rows={3} maxLength={noteLimit * 2} readOnly={locked}
-              aria-label={placeholder} aria-describedby={error ? errorId : undefined}
-              placeholder={placeholder} onChange={event => {
-                setText(event.target.value)
-                setError('')
-              }} onKeyDown={event => {
-                if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-                  event.preventDefault()
-                  event.currentTarget.form?.requestSubmit()
-                }
-              }}
-              className="w-full resize-y rounded-xl bg-transparent px-2 py-1 text-[16.5px] leading-relaxed placeholder:text-shared-muted" />
+        <div className="workspace-composer-body" data-expanded={expanded}>
+          <div className="min-h-0 overflow-clip">
+            <form id={formId} inert={!expanded} className="workspace-composer-panel p-1.5" onSubmit={submit} aria-busy={saving}>
+              <textarea ref={editor} value={text} rows={3} maxLength={noteLimit * 2} readOnly={locked}
+                aria-label={placeholder} aria-describedby={error ? errorId : undefined}
+                placeholder={placeholder} onChange={event => {
+                  setText(event.target.value)
+                  setError('')
+                }} onKeyDown={event => {
+                  if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                    event.preventDefault()
+                    event.currentTarget.form?.requestSubmit()
+                  }
+                }}
+                className="w-full resize-y rounded-xl bg-transparent px-2 py-1 text-[16.5px] leading-relaxed placeholder:text-shared-muted" />
 
-            {attachments.length ? (
-              <ul className="mt-1 mb-2 flex flex-wrap gap-2 px-2" aria-label="Прикреплённые файлы">
-                {attachments.map(({ id, file }) => {
-                  const active = upload?.attachmentId === id
-                  return (
-                    <li key={id} className={'inline-flex max-w-full items-center gap-1 bg-shared-blue-chip pl-3 text-[12.5px] font-semibold text-shared-blue-chip-ink '
-                      + (active ? 'w-full rounded-xl' : 'rounded-full')}>
-                      <div className={active ? 'min-w-0 flex-1 py-2' : 'min-w-0 max-w-[180px]'}>
-                        <span className="block truncate" title={file.name}>{file.name}</span>
-                        {active ? (
-                          <>
-                            <span className="mt-0.5 block tabular-nums">
-                              {uploadPosition}{uploadLabel}{uploadPercent !== null ? ` ${uploadPercent}%` : ''}
-                            </span>
-                            <progress className="mt-1.5 block h-1 w-full accent-shared-blue-chip-ink"
-                              aria-label={'Отправка файла ' + file.name} max={100}
-                              value={upload.progress.phase === 'saving' ? 100 : uploadPercent ?? undefined} />
-                          </>
-                        ) : null}
-                      </div>
-                      <button type="button" disabled={locked} onClick={() => { removeAttachment(id); setError('') }}
-                        aria-label={'Убрать файл ' + file.name} className="grid size-9 shrink-0 place-items-center rounded-full enabled:hover:bg-current/10">
-                        <X className="size-3.5" />
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : null}
+              {attachments.length ? (
+                <ul className="mt-1 mb-2 flex flex-wrap gap-2 px-2" aria-label="Прикреплённые файлы">
+                  {attachments.map(({ id, file }) => {
+                    const active = upload?.attachmentId === id
+                    return (
+                      <li key={id} className={'inline-flex max-w-full items-center gap-1 bg-shared-blue-chip pl-3 text-[12.5px] font-semibold text-shared-blue-chip-ink '
+                        + (active ? 'w-full rounded-xl' : 'rounded-full')}>
+                        <div className={active ? 'min-w-0 flex-1 py-2' : 'min-w-0 max-w-[180px]'}>
+                          <span className="block truncate" title={file.name}>{file.name}</span>
+                          {active ? (
+                            <>
+                              <span className="mt-0.5 block tabular-nums">
+                                {uploadPosition}{uploadLabel}{uploadPercent !== null ? ` ${uploadPercent}%` : ''}
+                              </span>
+                              <progress className="mt-1.5 block h-1 w-full accent-shared-blue-chip-ink"
+                                aria-label={'Отправка файла ' + file.name} max={100}
+                                value={upload.progress.phase === 'saving' ? 100 : uploadPercent ?? undefined} />
+                            </>
+                          ) : null}
+                        </div>
+                        <button type="button" disabled={locked} onClick={() => { removeAttachment(id); setError('') }}
+                          aria-label={'Убрать файл ' + file.name} className="grid size-9 shrink-0 place-items-center rounded-full enabled:hover:bg-current/10">
+                          <X className="size-3.5" />
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : null}
 
-            {error ? <p id={errorId} className="px-2 pt-1 text-sm break-words text-shared-error" role="alert">{error}</p> : null}
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2">
-              <div className="flex items-center gap-2">
-                {attachButton}
-                {pasteButton}
-              </div>
-              <div className="flex items-center gap-2">
-                {!canSave ? (
-                  <button type="button" disabled={locked} onClick={closeComposer} aria-label="Свернуть"
-                    className="grid size-11 place-items-center rounded-full text-shared-muted enabled:hover:bg-shared-hover">
-                    <X className="size-4" />
+              {error ? <p id={errorId} className="px-2 pt-1 text-sm break-words text-shared-error" role="alert">{error}</p> : null}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div className="flex items-center gap-2">
+                  {attachButton}
+                  {pasteButton}
+                </div>
+                <div className="flex items-center gap-2">
+                  {!canSave ? (
+                    <button type="button" disabled={locked} onClick={closeComposer} aria-label="Свернуть"
+                      className="grid size-11 place-items-center rounded-full text-shared-muted enabled:hover:bg-shared-hover">
+                      <X className="size-4" />
+                    </button>
+                  ) : null}
+                  <button type="submit" disabled={!canSave || locked || pasting}
+                    className="min-h-11 rounded-full bg-shared-action px-4 text-[13.5px] font-bold text-shared-on-action transition-colors enabled:hover:bg-shared-action-hover disabled:bg-shared-field disabled:text-shared-muted sm:px-5">
+                    {saving ? 'Сохраняем…' : 'Сохранить'}
                   </button>
-                ) : null}
-                <button type="submit" disabled={!canSave || locked || pasting}
-                  className="min-h-11 rounded-full bg-shared-action px-4 text-[13.5px] font-bold text-shared-on-action transition-colors enabled:hover:bg-shared-action-hover disabled:bg-shared-field disabled:text-shared-muted sm:px-5">
-                  {saving ? 'Сохраняем…' : 'Сохранить'}
-                </button>
+                </div>
               </div>
-            </div>
-        </form>
-      </motion.div>
+            </form>
+          </div>
+        </div>
+      </div>
       <p className="sr-only" role="status">{upload ? uploadPosition + uploadLabel : uploadConfirmation}</p>
-    </motion.section>
+    </section>
   )
 }

@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { api, type Session } from '../api'
 import { AppTitle } from './AppTitle'
 import { InstallAppButton } from './PwaControls'
-import { ThemeSelect } from './ThemeSelect'
+import { ThemeMenu } from './ThemeMenu'
 
 const minPasswordLength = 6
 const inputClass = 'min-h-11 min-w-0 rounded-2xl bg-shared-field px-4 text-base text-shared-ink'
@@ -47,7 +47,7 @@ export function AuthPage({ online, onAuth }: { online: boolean; onAuth: (session
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-12">
       <div className="relative w-full max-w-[340px] rounded-[30px] bg-shared-panel p-7 shadow-shared-panel ring-1 ring-shared-edge">
-        <div className="absolute top-3 right-3"><ThemeSelect /></div>
+        <div className="absolute top-3 right-3"><ThemeMenu compact /></div>
         <AppTitle className="justify-center text-2xl" />
         {!online ? (
           <p className="mt-3 text-center text-sm text-shared-muted" role="status">Для входа нужно подключение к интернету.</p>

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ArrowDownToLine, X } from 'lucide-react'
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 import type { SharedFile } from '../types'
 import { useModalDialog } from './useModalDialog'
 
@@ -16,7 +16,7 @@ export function ImageLightbox({ item, imageUrl, onClose }: {
   const [failed, setFailed] = useState(false)
 
   return (
-    <motion.dialog ref={dialog} aria-label={item.fileName}
+    <m.dialog ref={dialog} aria-label={item.fileName}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
       onCancel={event => { event.preventDefault(); onClose() }}
       onClick={event => { if (event.target === event.currentTarget) onClose() }}
@@ -32,11 +32,11 @@ export function ImageLightbox({ item, imageUrl, onClose }: {
       {failed ? (
         <p className="rounded-2xl bg-shared-panel p-5 text-center text-sm text-shared-error" role="alert">Не удалось открыть изображение.</p>
       ) : (
-        <motion.img initial={{ scale: 0.94, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.94, opacity: 0 }} src={imageUrl} alt={item.caption || item.fileName} decoding="async"
+        <m.img initial={{ scale: 0.985, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0.985, opacity: 0 }} transition={{ duration: 0.18, ease: "easeOut" }} src={imageUrl} alt={item.caption || item.fileName} decoding="async"
           onError={() => setFailed(true)}
           className="max-h-[86dvh] max-w-[92vw] rounded-[20px] object-contain shadow-2xl" />
       )}
-    </motion.dialog>
+    </m.dialog>
   )
 }

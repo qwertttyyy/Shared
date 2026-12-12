@@ -1,27 +1,26 @@
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowDownToLine, ArrowUpRight, Check, Copy, FileText, Maximize2 } from 'lucide-react'
-import { motion } from 'motion/react'
 import { analyzeNote, formatDateCompact, formatFileSize, type SharedFile, type SharedItem, type SharedNote } from '../types'
 import { NoteContentPreview } from './NoteContentPreview'
 
 const palettes = [
-  { bg: 'bg-shared-amber text-shared-amber-ink', muted: 'text-shared-amber-muted' },
-  { bg: 'bg-shared-rose text-shared-rose-ink', muted: 'text-shared-rose-muted' },
-  { bg: 'bg-shared-lilac text-shared-lilac-ink', muted: 'text-shared-lilac-muted' },
+  { bg: 'bg-shared-amber', ink: 'text-shared-amber-ink', muted: 'text-shared-amber-muted' },
+  { bg: 'bg-shared-rose', ink: 'text-shared-rose-ink', muted: 'text-shared-rose-muted' },
+  { bg: 'bg-shared-lilac', ink: 'text-shared-lilac-ink', muted: 'text-shared-lilac-muted' },
 ] as const
-const cardMotion = {
-  initial: { opacity: 0, scale: 0.94, y: 12 },
-  animate: { opacity: 1, scale: 1, y: 0 },
-  transition: { type: 'spring' as const, stiffness: 400, damping: 30 },
-}
 const roundAction = 'grid size-9 shrink-0 place-items-center rounded-full transition-colors pointer-coarse:size-11'
-const liftCard = 'transition-transform motion-safe:hover:-translate-y-0.5'
-const tonalCard = ' ring-1 ring-current/12 ring-inset'
+const tonalSurface = ' ring-1 ring-current/12 ring-inset'
+const panelBorder = ' ring-1 ring-shared-edge ring-inset'
+const panelSurface = 'bg-shared-panel' + panelBorder
 const tonalAction = 'bg-current/10 hover:bg-current/18'
 const neutralAction = 'bg-shared-field text-shared-ink hover:bg-shared-hover'
 const primaryAction = 'bg-shared-action text-shared-on-action hover:bg-shared-action-hover'
-const listCard = 'flex min-w-0 items-center gap-2 rounded-2xl bg-shared-panel px-3 py-2.5 ring-1 ring-shared-edge ring-inset sm:gap-3 sm:px-4'
+const listCard = 'flex min-w-0 items-center gap-2 rounded-2xl px-3 py-2.5 sm:gap-3 sm:px-4'
 const listSelectionPadding = ' pr-14 sm:pr-14'
+
+function CardSurface({ className = panelSurface }: { className?: string }) {
+  return <span data-entry-surface aria-hidden="true" className={'pointer-events-none absolute inset-0 -z-10 origin-bottom rounded-[inherit] ' + className} />
+}
 
 function CardDate({ value, className }: { value: string; className: string }) {
   return <time dateTime={value} className={'font-mono text-[11px] ' + className}>{formatDateCompact(value)}</time>
@@ -81,6 +80,7 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
   </>
 
   let decoration: string
+  let surface = panelSurface
   let content: ReactNode
   if (compact) {
     decoration = listCard + (selection ? listSelectionPadding : '')
@@ -95,9 +95,10 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
       {selection ? null : noteActions(neutralAction)}
     </>
   } else if (info.shape === 'link') {
-    decoration = 'bg-shared-jade p-6 text-shared-jade-ink' + tonalCard
+    decoration = 'p-6 text-shared-jade-ink'
+    surface = 'bg-shared-jade' + tonalSurface
     content = <>
-      <span className={'inline-block rounded-full bg-current/9 px-3 py-1 font-mono text-[11.5px] font-bold [overflow-wrap:anywhere] ' + (selection ? 'max-w-[calc(100%-2rem)]' : 'max-w-full')}>
+      <span className={'block w-fit rounded-full bg-current/9 px-3 py-1 font-mono text-[11.5px] font-bold [overflow-wrap:anywhere] ' + (selection ? 'max-w-[calc(100%-2rem)]' : 'max-w-full')}>
         {info.domain}
       </span>
       <p className="my-5 text-[18px] leading-snug font-extrabold [overflow-wrap:anywhere]">
@@ -109,7 +110,7 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
       </div>
     </>
   } else if (info.shape === 'color') {
-    decoration = 'bg-shared-panel p-5 ring-1 ring-shared-edge ring-inset'
+    decoration = 'p-5'
     content = <>
       <div className="mb-4 h-28 rounded-[22px] ring-1 ring-shared-ink/12 ring-inset" style={{ backgroundColor: info.hexColor }} />
       <div className="flex items-center justify-between gap-2">
@@ -121,7 +122,8 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
       </div>
     </>
   } else if (richPreview) {
-    decoration = (info.shape === 'markdown' ? 'bg-shared-panel' : 'bg-shared-code') + ' p-6 ring-1 ring-shared-edge ring-inset'
+    decoration = 'p-6'
+    surface = (info.shape === 'markdown' ? 'bg-shared-panel' : 'bg-shared-code') + panelBorder
     content = <>
       <div className={selection ? 'pr-8' : undefined}><NoteContentPreview preview={info} layout="card" /></div>
       <div className="mt-5 flex items-center justify-between gap-2">
@@ -130,7 +132,8 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
       </div>
     </>
   } else {
-    decoration = 'px-6 pt-[52px] pb-6 ' + palette.bg + tonalCard
+    decoration = 'px-6 pt-[52px] pb-6 ' + palette.ink
+    surface = palette.bg + tonalSurface
     content = <>
       <p className={'my-2 tracking-[-0.02em] whitespace-pre-wrap [overflow-wrap:anywhere] ' + (
         info.shape === 'short' ? 'text-[22px] leading-[1.22] font-extrabold' : 'text-[16px] leading-relaxed font-semibold'
@@ -143,23 +146,24 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
   }
 
   return (
-    <motion.article layout="position" {...cardMotion}
-      className={'group relative min-w-0 cursor-pointer ' + (compact ? '' : 'rounded-[30px] ' + liftCard + ' ') + decoration}
+    <article data-entry-index={index}
+      className={'group relative isolate min-w-0 cursor-pointer ' + (compact ? '' : 'rounded-[30px] ') + decoration}
       onClick={event => {
         if (selection) return
         if (event.target instanceof Element && event.target.closest('button, a')) return
         if (window.getSelection()?.toString()) return
         void copy()
       }}>
+      <CardSurface className={surface} />
       {content}
       {compact ? null : copyFeedback}
       {selection}
-    </motion.article>
+    </article>
   )
 }
 
-function FileCard({ item, compact, onPreview, selection }: {
-  item: SharedFile; compact: boolean; onPreview: (item: SharedFile) => void; selection?: ReactNode
+function FileCard({ item, index, compact, onPreview, selection }: {
+  item: SharedFile; index: number; compact: boolean; onPreview: (item: SharedFile) => void; selection?: ReactNode
 }) {
   const [failedImageUrl, setFailedImageUrl] = useState<string>()
   const size = formatFileSize(item.fileSize)
@@ -170,7 +174,8 @@ function FileCard({ item, compact, onPreview, selection }: {
   if (compact) {
     const preview = item.textPreviewFormat || (item.imageUrl && failedImageUrl !== item.imageUrl)
     return (
-      <motion.article layout="position" {...cardMotion} className={'relative ' + listCard + (selection ? listSelectionPadding : '')}>
+      <article data-entry-index={index} className={'relative isolate ' + listCard + (selection ? listSelectionPadding : '')}>
+        <CardSurface />
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-shared-blue-chip text-shared-blue-chip-ink">
           <FileText className="size-4" aria-hidden="true" />
         </span>
@@ -193,19 +198,20 @@ function FileCard({ item, compact, onPreview, selection }: {
           </a>
         ) : null}
         {selection}
-      </motion.article>
+      </article>
     )
   }
 
   if (item.fileCategory === 'image' && item.imageUrl && failedImageUrl !== item.imageUrl) {
     return (
-      <motion.article layout {...cardMotion} className="group relative overflow-hidden rounded-[30px] bg-shared-panel ring-1 ring-shared-edge ring-inset">
-        <div className="relative">
+      <article data-entry-index={index} className="group relative isolate rounded-[30px]">
+        <CardSurface />
+        <div className={'relative overflow-hidden ' + (item.caption ? 'rounded-t-[inherit]' : 'rounded-[inherit]')}>
           <button type="button" aria-label={previewLabel} onClick={() => onPreview(item)}
             inert={Boolean(selection)} aria-hidden={selection ? true : undefined}
             className="block h-60 w-full cursor-zoom-in! overflow-hidden focus-visible:-outline-offset-4">
             <img src={item.imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailedImageUrl(item.imageUrl)}
-              className={'size-full object-cover ' + (selection ? '' : 'motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105')} />
+              className={'size-full object-cover ' + (selection ? '' : 'motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.02]')} />
           </button>
           <div className="glass-image-controls absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-[22px] bg-shared-panel/94 p-2.5 pl-4 ring-1 ring-shared-edge/70 ring-inset backdrop-blur-xl">
             <div className="min-w-0">
@@ -224,16 +230,17 @@ function FileCard({ item, compact, onPreview, selection }: {
             </div>
           </div>
         </div>
-        {item.caption ? <p className="bg-shared-panel px-5 py-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{item.caption}</p> : null}
+        {item.caption ? <p className="px-5 py-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{item.caption}</p> : null}
         {selection}
-      </motion.article>
+      </article>
     )
   }
 
   const FileContent = selection || item.textPreviewFormat ? 'div' : 'a'
   const download = { href: item.downloadUrl, download: item.fileName, 'aria-label': downloadLabel }
   return (
-    <motion.article layout {...cardMotion} className={'group relative rounded-[30px] bg-shared-blue text-shared-blue-ink ' + liftCard + tonalCard}>
+    <article data-entry-index={index} className="group relative isolate rounded-[30px] text-shared-blue-ink">
+      <CardSurface className={'bg-shared-blue' + tonalSurface} />
       <FileContent {...(FileContent === 'a' ? download : {})} className="relative block overflow-hidden rounded-[inherit] p-6">
         <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-5 font-display text-[68px] leading-none font-bold tracking-tighter text-current/8 uppercase select-none">
           {item.fileExt}
@@ -263,7 +270,7 @@ function FileCard({ item, compact, onPreview, selection }: {
         </div>
       </FileContent>
       {selection}
-    </motion.article>
+    </article>
   )
 }
 
@@ -289,5 +296,5 @@ export const WorkspaceCard = memo(function WorkspaceCard({ item, index, compact,
   ) : null
   return item.kind === 'note'
     ? <NoteCard item={item} index={index} compact={compact} onOpen={onOpenNote} selection={selection} />
-    : <FileCard item={item} compact={compact} onPreview={onPreview} selection={selection} />
+    : <FileCard item={item} index={index} compact={compact} onPreview={onPreview} selection={selection} />
 })

@@ -15,9 +15,8 @@ class MarkdownBoundary extends Component<{ children: ReactNode; fallback: ReactN
 }
 
 export function MarkdownContent({ text, inline, fallback }: { text: string; inline?: boolean; fallback: ReactNode }) {
+  const preview = <MarkdownPreview text={text} inline={inline} />
   return <MarkdownBoundary key={text} fallback={fallback}>
-    <Suspense fallback={fallback}>
-      <MarkdownPreview text={text} inline={inline} />
-    </Suspense>
+    {inline ? preview : <Suspense fallback={fallback}>{preview}</Suspense>}
   </MarkdownBoundary>
 }

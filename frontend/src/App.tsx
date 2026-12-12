@@ -4,7 +4,7 @@ import { api } from './api'
 import { AppTitle } from './components/AppTitle'
 import { AuthPage } from './components/AuthPage'
 import { Dashboard } from './Dashboard'
-import { ThemeSelect } from './components/ThemeSelect'
+import { ThemeMenu } from './components/ThemeMenu'
 
 const isOnline = () => onlineManager.isOnline()
 
@@ -22,7 +22,7 @@ export default function App() {
   })
 
   if (session.isPending && online) {
-    return <main className="grid min-h-dvh place-items-center"><p role="status">Загрузка…</p></main>
+    return <main className="grid min-h-svh place-items-center"><p className="text-sm text-shared-muted" role="status">Загрузка…</p></main>
   }
   if (session.data === undefined) {
     return (
@@ -39,7 +39,7 @@ export default function App() {
           disabled={session.isFetching} onClick={() => void session.refetch()}>
           {session.isFetching ? 'Подключаемся…' : 'Повторить'}
         </button>
-        <div className="justify-self-center"><ThemeSelect /></div>
+        <div className="justify-self-center"><ThemeMenu /></div>
       </main>
     )
   }

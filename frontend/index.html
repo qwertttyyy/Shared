@@ -14,7 +14,7 @@
         if (preference === 'light' || preference === 'dark') root.dataset.themePreference = preference
         const theme = root.dataset.themePreference || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
         root.dataset.theme = theme
-        if (theme === 'dark') document.querySelector('meta[name="theme-color"]').content = '#111019'
+        if (theme === 'dark') document.querySelector('meta[name="theme-color"]').content = '#0e0e0e'
       })()
     </script>
     <meta name="application-name" content="Shared" />
