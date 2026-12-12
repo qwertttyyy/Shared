@@ -85,15 +85,20 @@ export function Dashboard({ userId, online, onLogout, loggingOut, logoutError }:
   })
 
   const save = useMutation({
-    mutationFn: async ({ text, attachments, onUploaded }: SaveDraft) => {
+    mutationFn: async ({ text, attachments, onUploadProgress, onUploaded }: SaveDraft) => {
       let changed = false
       try {
         if (!attachments.length) {
           await api.createText(text)
           changed = true
         }
-        for (const attachment of attachments) {
-          await api.upload(attachment.file, text)
+        for (const [index, attachment] of attachments.entries()) {
+          await api.upload(attachment.file, text, progress => onUploadProgress({
+            attachmentId: attachment.id,
+            index: index + 1,
+            total: attachments.length,
+            progress,
+          }))
           changed = true
           onUploaded(attachment.id)
         }

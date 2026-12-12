@@ -18,6 +18,8 @@ docker compose -f docker-compose.local.yml up -d --build
 
 Откройте **http://localhost:5173** и зарегистрируйтесь. При первом запуске хватает встроенных настроек, а API применяет миграции автоматически. Для существующего тома PostgreSQL сохраните его `POSTGRES_DB`, `POSTGRES_USER` и `POSTGRES_PASSWORD` в корневом `.env`.
 
+Чтобы изменить лимит загрузки, задайте `MAX_FILE_MIB` в корневом `.env` и выполните `docker compose -f docker-compose.local.yml up -d`. Compose передаст лимит и API, и Vite.
+
 Проверить API можно через Vite. Smoke-тест использует Bash, `curl` и Python 3 и создаёт тестовые аккаунты, заметку и файл.
 
 ```bash

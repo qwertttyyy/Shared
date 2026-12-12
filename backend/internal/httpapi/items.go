@@ -1,9 +1,6 @@
 package httpapi
 
 import (
-	"errors"
-	"fmt"
-	"io"
 	"mime"
 	"net/http"
 	"path/filepath"
@@ -296,10 +293,8 @@ func (a *api) serveFile(w http.ResponseWriter, r *http.Request, preview bool) {
 		w.Header().Set("Content-Disposition", disposition)
 	}
 	w.Header().Set("Content-Type", item.ContentType)
-	w.Header().Set("Content-Length", fmt.Sprint(item.Size))
-	if _, err := io.Copy(w, file); err != nil && !errors.Is(err, io.EOF) {
-		return
-	}
+	w.Header().Set("ETag", strconv.Quote(item.ID))
+	http.ServeContent(w, r, item.OriginalFilename, item.CreatedAt, file)
 }
 func (a *api) previewFile(w http.ResponseWriter, r *http.Request)  { a.serveFile(w, r, true) }
 func (a *api) downloadFile(w http.ResponseWriter, r *http.Request) { a.serveFile(w, r, false) }

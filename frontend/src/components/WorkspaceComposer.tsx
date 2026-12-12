@@ -3,10 +3,14 @@ import { createPortal } from 'react-dom'
 import { Clipboard, Paperclip, Plus, X } from 'lucide-react'
 import { motion } from 'motion/react'
 
+import type { UploadProgress } from '../api'
+
 type Attachment = { id: number; file: File }
+type AttachmentUpload = { attachmentId: number; index: number; total: number; progress: UploadProgress }
 export type SaveDraft = {
   text: string
   attachments: Attachment[]
+  onUploadProgress: (upload: AttachmentUpload) => void
   onUploaded: (id: number) => void
 }
 
@@ -17,7 +21,11 @@ type WorkspaceComposerProps = {
   previewOpen: boolean
 }
 
-const fileLimit = 25 * 1024 * 1024
+const configuredFileLimitMiB = Number(import.meta.env.VITE_MAX_FILE_MIB)
+const fileLimitMiB = Number.isInteger(configuredFileLimitMiB) && configuredFileLimitMiB >= 1 && configuredFileLimitMiB <= 1024
+  ? configuredFileLimitMiB
+  : 25
+const fileLimit = fileLimitMiB * 1024 * 1024
 const noteLimit = 10000
 const captionLimit = 500
 const clipboardLabel = 'Вставить из буфера обмена'
@@ -49,6 +57,8 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [attachments, setAttachments] = useState<Attachment[]>([])
+  const [upload, setUpload] = useState<AttachmentUpload | null>(null)
+  const [uploadConfirmation, setUploadConfirmation] = useState('')
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
   const [pasting, setPasting] = useState(false)
@@ -68,6 +78,9 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
     [expanded, canSave, attachments, error, saving])
   const fieldLabel = attachments.length ? 'Подпись к файлу' : 'Заметка'
   const placeholder = attachments.length > 1 ? 'Подпись ко всем файлам' : fieldLabel
+  const uploadPosition = upload && upload.total > 1 ? `Файл ${upload.index} из ${upload.total} · ` : ''
+  const uploadLabel = upload?.progress.phase === 'saving' ? 'Сохраняем на сервере…' : 'Отправляем…'
+  const uploadPercent = upload?.progress.phase === 'sending' ? upload.progress.percent : null
 
   const attachFiles = useCallback((files: FileList | File[]) => {
     if (!files.length || locked || submitting.current) return
@@ -77,7 +90,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
       if (!file.size) {
         rejected ||= 'Файл «' + file.name + '» пуст.'
       } else if (file.size > fileLimit) {
-        rejected ||= 'Файл «' + file.name + '» превышает 25 МБ.'
+        rejected ||= `Файл «${file.name}» превышает ${fileLimitMiB} МиБ.`
       } else {
         accepted.push({ id: attachmentId.current++, file })
       }
@@ -207,14 +220,17 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
     }
 
     setError('')
+    setUploadConfirmation('')
     submitting.current = true
     try {
-      await onSave({ text: draft, attachments, onUploaded: removeAttachment })
+      await onSave({ text: draft, attachments, onUploadProgress: setUpload, onUploaded: removeAttachment })
+      if (attachments.length) setUploadConfirmation(attachments.length === 1 ? 'Файл загружен.' : 'Файлы загружены.')
       setText('')
       closeComposer()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось сохранить запись.')
     } finally {
+      setUpload(null)
       submitting.current = false
     }
   }
@@ -268,15 +284,31 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
 
             {attachments.length ? (
               <ul className="mt-1 mb-2 flex flex-wrap gap-2 px-2" aria-label="Прикреплённые файлы">
-                {attachments.map(({ id, file }) => (
-                  <li key={id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-shared-blue-chip pl-3 text-[12.5px] font-semibold text-shared-blue-chip-ink">
-                    <span className="max-w-[180px] truncate" title={file.name}>{file.name}</span>
-                    <button type="button" disabled={locked} onClick={() => { removeAttachment(id); setError('') }}
-                      aria-label={'Убрать файл ' + file.name} className="grid size-9 shrink-0 place-items-center rounded-full enabled:hover:bg-current/10">
-                      <X className="size-3.5" />
-                    </button>
-                  </li>
-                ))}
+                {attachments.map(({ id, file }) => {
+                  const active = upload?.attachmentId === id
+                  return (
+                    <li key={id} className={'inline-flex max-w-full items-center gap-1 bg-shared-blue-chip pl-3 text-[12.5px] font-semibold text-shared-blue-chip-ink '
+                      + (active ? 'w-full rounded-xl' : 'rounded-full')}>
+                      <div className={active ? 'min-w-0 flex-1 py-2' : 'min-w-0 max-w-[180px]'}>
+                        <span className="block truncate" title={file.name}>{file.name}</span>
+                        {active ? (
+                          <>
+                            <span className="mt-0.5 block tabular-nums">
+                              {uploadPosition}{uploadLabel}{uploadPercent !== null ? ` ${uploadPercent}%` : ''}
+                            </span>
+                            <progress className="mt-1.5 block h-1 w-full accent-shared-blue-chip-ink"
+                              aria-label={'Отправка файла ' + file.name} max={100}
+                              value={upload.progress.phase === 'saving' ? 100 : uploadPercent ?? undefined} />
+                          </>
+                        ) : null}
+                      </div>
+                      <button type="button" disabled={locked} onClick={() => { removeAttachment(id); setError('') }}
+                        aria-label={'Убрать файл ' + file.name} className="grid size-9 shrink-0 place-items-center rounded-full enabled:hover:bg-current/10">
+                        <X className="size-3.5" />
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             ) : null}
 
@@ -301,6 +333,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
             </div>
         </form>
       </motion.div>
+      <p className="sr-only" role="status">{upload ? uploadPosition + uploadLabel : uploadConfirmation}</p>
     </motion.section>
   )
 }

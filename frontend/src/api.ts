@@ -11,8 +11,11 @@ export type Item = {
   created_at: string
 }
 export type ItemsPage = { items: Item[]; total: number; page: number; page_size: number; pages: number }
+export type UploadProgress = { phase: 'sending'; percent: number | null } | { phase: 'saving' }
 
 let csrfToken = ''
+const timeoutMessage = 'Сервер не ответил вовремя. Попробуйте ещё раз.'
+const connectionErrorMessage = 'Нет связи с сервером. Проверьте подключение и повторите.'
 
 export class ApiError extends Error {
   readonly status: number
@@ -24,6 +27,10 @@ export class ApiError extends Error {
 }
 
 class RequestTimeoutError extends Error {}
+
+function responseError(status: number, body: { error?: string } | null) {
+  return new ApiError(body?.error || `Ошибка запроса (${status})`, status)
+}
 
 export function retryRead(failureCount: number, error: Error) {
   return failureCount < 1 && !(error instanceof RequestTimeoutError)
@@ -51,13 +58,13 @@ async function request<T>(path: string, options: RequestInit = {}, timeoutMs = 1
     const response = await fetch(`/api${path}`, { ...options, headers, credentials: 'same-origin', signal: controller.signal })
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { error?: string } | null
-      throw new ApiError(body?.error || `Ошибка запроса (${response.status})`, response.status)
+      throw responseError(response.status, body)
     }
     return await response.json() as T
   } catch (error) {
-    if (timedOut) throw new RequestTimeoutError('Сервер не ответил вовремя. Попробуйте ещё раз.')
+    if (timedOut) throw new RequestTimeoutError(timeoutMessage)
     if (error instanceof TypeError && !controller.signal.aborted) {
-      throw new Error('Нет связи с сервером. Проверьте подключение и повторите.')
+      throw new Error(connectionErrorMessage)
     }
     throw error
   } finally {
@@ -113,10 +120,41 @@ export const api = {
   deleteItems(ids: string[]) {
     return request<{ deleted: number }>('/items/batch-delete', { method: 'POST', body: JSON.stringify({ ids }) })
   },
-  upload(file: File, caption: string) {
+  upload(file: File, caption: string, onProgress: (progress: UploadProgress) => void) {
     const body = new FormData()
     body.append('file', file)
     body.append('caption', caption)
-    return request<Item>('/items/file', { method: 'POST', body }, 120_000)
+
+    return new Promise<Item>((resolve, reject) => {
+      const request = new XMLHttpRequest()
+      request.open('POST', '/api/items/file')
+      request.responseType = 'json'
+      request.timeout = 120_000
+      if (csrfToken) request.setRequestHeader('X-CSRF-Token', csrfToken)
+
+      request.upload.onprogress = ({ lengthComputable, loaded, total }) => {
+        const percent = lengthComputable && total > 0 ? Math.floor(100 * loaded / total) : null
+        onProgress({ phase: 'sending', percent })
+      }
+      request.upload.onload = () => onProgress({ phase: 'saving' })
+      request.onload = () => {
+        if (request.status !== 201) {
+          reject(responseError(request.status, request.response))
+          return
+        }
+        const item = request.response as Item | null
+        if (!item || item.type !== 'file' || typeof item.id !== 'string') {
+          reject(new Error('Не удалось прочитать ответ сервера.'))
+          return
+        }
+        resolve(item)
+      }
+      request.onerror = () => reject(new Error(connectionErrorMessage))
+      request.ontimeout = () => reject(new RequestTimeoutError(timeoutMessage))
+      request.onabort = () => reject(new DOMException('Запрос отменён.', 'AbortError'))
+
+      onProgress({ phase: 'sending', percent: null })
+      request.send(body)
+    })
   },
 }
