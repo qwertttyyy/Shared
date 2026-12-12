@@ -9,6 +9,8 @@ const fencePattern = /^( {0,3})(`{3,}|~{3,})(.*)$/
 const markdownBlock = /^ {0,3}(?:#{1,6}[ \t]+\S|>[ \t]*\S|(?:[-+*]|\d+[.)])[ \t]+\S|\S[^\n]*\n {0,3}(?:=+|-+)[ \t]*$)/m
 const markdownInline = /(?<!\\)(?:\*\*[^*\s](?:[^*\n]*?[^*\s])?\*\*|__[^_\s](?:[^_\n]*?[^_\s])?__|\[[^\[\]\n]+\]\([^\n)]+\))|(?<![\\\w*])\*[^*\s](?:[^*\n]*?[^*\s])?\*(?!\*)|(?<![\\\w_])_[^_\s](?:[^_\n]*?[^_\s])?_(?![\w_])/
 const markdownInlineCode = /(?<![\\`])(`+)[^`\n]+\1(?!`)/
+const markdownTableDelimiter = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?$/
+const codeIndent = /^(?: {4}| {0,3}\t)/
 const yamlKey = /^([ \t]*)[A-Za-z_][\w.-]*:(?:[ \t]+(.*))?$/
 const assignment = /^[A-Za-z_][\w.-]*[ \t]*=/
 
@@ -122,6 +124,20 @@ function configPreview(lines: string[]): SourceLanguage | 'config' | undefined {
   if (allYaml && (hasNestedBlock || (keyed.length >= 2 && hasTypedValue))) return 'yaml'
 }
 
+function tableColumns(row: string): number {
+  const trimmed = row.trim()
+  const separators = Array.from(trimmed.matchAll(/\\[\\|]|(\|)/g)).filter(match => match[1])
+  return 1 + separators.length - Number(separators[0]?.index === 0) - Number(separators.at(-1)?.index === trimmed.length - 1)
+}
+
+function hasMarkdownTable(lines: string[]): boolean {
+  return lines.some((line, index) => {
+    if (index === 0 || !line.includes('|') || codeIndent.test(line) || !markdownTableDelimiter.test(line.trim())) return false
+    const header = lines[index - 1]
+    return header.includes('|') && !codeIndent.test(header) && tableColumns(header) === tableColumns(line)
+  })
+}
+
 export function detectNotePreview(raw: string): NotePreview | undefined {
   const text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
   const lines = text.split('\n')
@@ -138,5 +154,5 @@ export function detectNotePreview(raw: string): NotePreview | undefined {
   if (language) return { shape: 'code', text, language }
 
   if (/^[ \t]*function[ \t]+\w+\s*\([^\n]*\)[ \t]*\{/m.test(text)) return { shape: 'code', text }
-  if (markdownBlock.test(text) || markdownInline.test(text) || markdownInlineCode.test(text)) return { shape: 'markdown', text }
+  if (markdownBlock.test(text) || markdownInline.test(text) || markdownInlineCode.test(text) || hasMarkdownTable(lines)) return { shape: 'markdown', text }
 }

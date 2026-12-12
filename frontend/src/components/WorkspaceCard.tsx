@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ArrowDownToLine, ArrowUpRight, Check, Copy, FileText, Maximize2 } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpRight, Check, Copy, FileText, Maximize2, RotateCw } from 'lucide-react'
 import { analyzeNote, formatDateCompact, formatFileSize, type SharedFile, type SharedItem, type SharedNote } from '../types'
-import { NoteContentPreview } from './NoteContentPreview'
+import { NoteCardPreview, NoteContentPreview } from './NoteContentPreview'
 
 const palettes = [
   { bg: 'bg-shared-amber', ink: 'text-shared-amber-ink', muted: 'text-shared-amber-muted' },
@@ -17,6 +17,7 @@ const neutralAction = 'bg-shared-field text-shared-ink hover:bg-shared-hover'
 const primaryAction = 'bg-shared-action text-shared-on-action hover:bg-shared-action-hover'
 const listCard = 'flex min-w-0 items-center gap-2 rounded-2xl px-3 py-2.5 sm:gap-3 sm:px-4'
 const listSelectionPadding = ' pr-14 sm:pr-14'
+const glassBar = 'workspace-card-glass absolute inset-x-3 bottom-3 flex min-h-14 items-center gap-1.5 rounded-[22px] border py-[5px] pr-1.5 pl-3.5'
 
 function CardSurface({ className = panelSurface }: { className?: string }) {
   return <span data-entry-surface aria-hidden="true" className={'pointer-events-none absolute inset-0 -z-10 origin-bottom rounded-[inherit] ' + className} />
@@ -68,7 +69,7 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
     <div className={'flex shrink-0 items-center gap-1 ' + (selection ? 'invisible' : '')}>
       {linkAction}
       <button type="button" aria-label="Открыть заметку" title="Открыть заметку" onClick={() => onOpen(item)}
-        className={roundAction + ' hover:bg-current/10'}>
+        className={roundAction + ' ' + (compact ? 'hover:bg-current/10' : tonalAction)}>
         <Maximize2 className="size-3.5" />
       </button>
       {copyButton(action)}
@@ -79,8 +80,9 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
     {copyState === 'error' ? <p className="text-sm text-shared-error" role="alert">Не удалось скопировать текст.</p> : null}
   </>
 
-  let decoration: string
+  let decoration = 'pt-6'
   let surface = panelSurface
+  let dateTone = 'text-shared-muted'
   let content: ReactNode
   if (compact) {
     decoration = listCard + (selection ? listSelectionPadding : '')
@@ -95,59 +97,44 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
       {selection ? null : noteActions(neutralAction)}
     </>
   } else if (info.shape === 'link') {
-    decoration = 'p-6 text-shared-jade-ink'
+    decoration = 'pt-6 text-shared-jade-ink'
     surface = 'bg-shared-jade' + tonalSurface
+    dateTone = 'text-shared-jade-muted'
     content = <>
       <span className={'block w-fit rounded-full bg-current/9 px-3 py-1 font-mono text-[11.5px] font-bold [overflow-wrap:anywhere] ' + (selection ? 'max-w-[calc(100%-2rem)]' : 'max-w-full')}>
         {info.domain}
       </span>
-      <p className="my-5 text-[18px] leading-snug font-extrabold [overflow-wrap:anywhere]">
-        {truncated ? text : info.path || info.url}
-      </p>
-      <div className="flex items-center justify-between gap-2">
-        <CardDate value={item.createdAt} className="text-shared-jade-muted" />
-        {noteActions(tonalAction)}
+      <div className="mt-5">
+        <NoteCardPreview truncated={truncated}>
+          <p className="text-[18px] leading-snug font-extrabold [overflow-wrap:anywhere]">
+            {truncated ? text : info.path || info.url}
+          </p>
+        </NoteCardPreview>
       </div>
     </>
   } else if (info.shape === 'color') {
-    decoration = 'p-5'
     content = <>
       <div className="mb-4 h-28 rounded-[22px] ring-1 ring-shared-ink/12 ring-inset" style={{ backgroundColor: info.hexColor }} />
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[15.5px] font-bold [overflow-wrap:anywhere]">{item.text}</p>
-          <CardDate value={item.createdAt} className="mt-0.5 text-shared-muted" />
-        </div>
-        {noteActions(neutralAction)}
-      </div>
+      <p className="text-[15.5px] font-bold [overflow-wrap:anywhere]">{item.text}</p>
     </>
   } else if (richPreview) {
-    decoration = 'p-6'
     surface = (info.shape === 'markdown' ? 'bg-shared-panel' : 'bg-shared-code') + panelBorder
-    content = <>
-      <div className={selection ? 'pr-8' : undefined}><NoteContentPreview preview={info} layout="card" /></div>
-      <div className="mt-5 flex items-center justify-between gap-2">
-        <CardDate value={item.createdAt} className="text-shared-muted" />
-        {noteActions(neutralAction)}
-      </div>
-    </>
+    content = <div className={selection ? 'pr-8' : undefined}><NoteContentPreview preview={info} layout="card" /></div>
   } else {
-    decoration = 'px-6 pt-[52px] pb-6 ' + palette.ink
+    decoration = 'pt-[52px] ' + palette.ink
     surface = palette.bg + tonalSurface
-    content = <>
-      <p className={'my-2 tracking-[-0.02em] whitespace-pre-wrap [overflow-wrap:anywhere] ' + (
+    dateTone = palette.muted
+    const paragraph = (
+      <p className={'mt-2 tracking-[-0.02em] whitespace-pre-wrap [overflow-wrap:anywhere] ' + (
         info.shape === 'short' ? 'text-[22px] leading-[1.22] font-extrabold' : 'text-[16px] leading-relaxed font-semibold'
       )}>{text}</p>
-      <div className="mt-5 flex items-center justify-between gap-2">
-        <CardDate value={item.createdAt} className={palette.muted} />
-        {noteActions(tonalAction)}
-      </div>
-    </>
+    )
+    content = info.shape === 'long' ? <NoteCardPreview truncated={truncated}>{paragraph}</NoteCardPreview> : paragraph
   }
 
   return (
     <article data-entry-index={index}
-      className={'group relative isolate min-w-0 cursor-pointer ' + (compact ? '' : 'rounded-[30px] ') + decoration}
+      className={'group relative isolate min-w-0 cursor-pointer ' + (compact ? '' : 'rounded-[30px] px-6 pb-6 ') + decoration}
       onClick={event => {
         if (selection) return
         if (event.target instanceof Element && event.target.closest('button, a')) return
@@ -156,7 +143,13 @@ function NoteCard({ item, index, compact, onOpen, selection }: {
       }}>
       <CardSurface className={surface} />
       {content}
-      {compact ? null : copyFeedback}
+      {!compact ? <>
+        <footer className="mt-5 flex items-center justify-between gap-2">
+          <CardDate value={item.createdAt} className={dateTone} />
+          {noteActions(tonalAction)}
+        </footer>
+        {copyFeedback}
+      </> : null}
       {selection}
     </article>
   )
@@ -169,10 +162,15 @@ function FileCard({ item, index, compact, onPreview, selection }: {
   const size = formatFileSize(item.fileSize)
   const downloadLabel = 'Скачать ' + item.fileName
   const previewLabel = 'Открыть ' + item.fileName
-  const hideAction = selection ? ' invisible' : ''
+
+  const imageFailed = Boolean(item.imageUrl && failedImageUrl === item.imageUrl)
+  const canPreview = Boolean(item.textPreviewFormat || (item.imageUrl && !imageFailed))
+  const previewName = (className: string) => canPreview && !selection ? (
+    <button type="button" title={item.fileName} aria-label={previewLabel} onClick={() => onPreview(item)}
+      className={className + ' cursor-zoom-in! hover:underline underline-offset-4'}>{item.fileName}</button>
+  ) : <p title={item.fileName} className={className}>{item.fileName}</p>
 
   if (compact) {
-    const preview = item.textPreviewFormat || (item.imageUrl && failedImageUrl !== item.imageUrl)
     return (
       <article data-entry-index={index} className={'relative isolate ' + listCard + (selection ? listSelectionPadding : '')}>
         <CardSurface />
@@ -180,21 +178,17 @@ function FileCard({ item, index, compact, onPreview, selection }: {
           <FileText className="size-4" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold" title={item.fileName}>{item.fileName}</p>
+          {previewName('block max-w-full truncate text-left text-sm font-bold pointer-coarse:min-h-11')}
           {item.caption ? <p className="truncate text-xs text-shared-muted">{item.caption}</p> : null}
           <p className="mt-1 flex flex-wrap gap-x-3 font-mono text-[11px] text-shared-muted">
             {size ? <span>{size}</span> : null}
             <time dateTime={item.createdAt}>{formatDateCompact(item.createdAt)}</time>
           </p>
         </div>
-        {preview && !selection ? (
-          <button type="button" aria-label={previewLabel} onClick={() => onPreview(item)} className={roundAction + ' hover:bg-shared-hover'}>
-            <Maximize2 className="size-3.5" />
-          </button>
-        ) : null}
         {!selection ? (
-          <a href={item.downloadUrl} download={item.fileName} aria-label={downloadLabel} className={roundAction + ' bg-shared-blue-chip text-shared-blue-chip-ink hover:bg-shared-hover'}>
-            <ArrowDownToLine className="size-4" />
+          <a href={item.downloadUrl} download={item.fileName} aria-label={downloadLabel} title={downloadLabel}
+            className={(canPreview ? roundAction : 'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold pointer-coarse:min-h-11') + ' bg-shared-blue-chip text-shared-blue-chip-ink hover:bg-shared-hover'}>
+            <ArrowDownToLine className="size-4" aria-hidden="true" />{canPreview ? null : <span>Скачать</span>}
           </a>
         ) : null}
         {selection}
@@ -202,33 +196,31 @@ function FileCard({ item, index, compact, onPreview, selection }: {
     )
   }
 
-  if (item.fileCategory === 'image' && item.imageUrl && failedImageUrl !== item.imageUrl) {
+  if (item.imageUrl && !imageFailed) {
     return (
       <article data-entry-index={index} className="group relative isolate rounded-[30px]">
         <CardSurface />
         <div className={'relative overflow-hidden ' + (item.caption ? 'rounded-t-[inherit]' : 'rounded-[inherit]')}>
-          <button type="button" aria-label={previewLabel} onClick={() => onPreview(item)}
-            inert={Boolean(selection)} aria-hidden={selection ? true : undefined}
-            className="block h-60 w-full cursor-zoom-in! overflow-hidden focus-visible:-outline-offset-4">
+          <button type="button" aria-label={previewLabel} onClick={() => onPreview(item)} inert={Boolean(selection)}
+            className="relative block h-60 w-full cursor-zoom-in! overflow-hidden text-left focus-visible:-outline-offset-4">
             <img src={item.imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailedImageUrl(item.imageUrl)}
               className={'size-full object-cover ' + (selection ? '' : 'motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.02]')} />
+            <span className="workspace-photo-shade pointer-events-none absolute inset-0" aria-hidden="true" />
+            <span className={glassBar}>
+              <span className="min-w-0 flex-1">
+                <span title={item.fileName} className="block truncate text-[14px] font-bold">{item.fileName}</span>
+                {size ? <span className="block font-mono text-[11px] opacity-90">{size}</span> : null}
+              </span>
+              {!selection ? <>
+                <span className={roundAction + ' ' + tonalAction} aria-hidden="true"><Maximize2 className="size-3.5" /></span>
+                <span className="size-9 shrink-0 pointer-coarse:size-11" aria-hidden="true" />
+              </> : null}
+            </span>
           </button>
-          <div className="glass-image-controls absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-[22px] bg-shared-panel/94 p-2.5 pl-4 ring-1 ring-shared-edge/70 ring-inset backdrop-blur-xl">
-            <div className="min-w-0">
-              <p title={item.fileName} className="truncate text-[14px] font-bold">{item.fileName}</p>
-              {size ? <p className="font-mono text-[11px] text-shared-muted">{size}</p> : null}
-            </div>
-            <div className={'flex shrink-0 items-center gap-1.5' + hideAction}>
-              <button type="button" onClick={() => onPreview(item)} aria-label={'Развернуть ' + item.fileName}
-                className={roundAction + ' ' + neutralAction}>
-                <Maximize2 className="size-3.5" />
-              </button>
-              <a href={item.downloadUrl} download={item.fileName} aria-label={downloadLabel}
-                className={roundAction + ' ' + primaryAction}>
-                <ArrowDownToLine className="size-4" />
-              </a>
-            </div>
-          </div>
+          {!selection ? <a href={item.downloadUrl} download={item.fileName} aria-label={downloadLabel} title={downloadLabel}
+            className={'absolute right-[19px] bottom-[22px] pointer-coarse:bottom-[18px] ' + roundAction + ' ' + primaryAction}>
+            <ArrowDownToLine className="size-4" aria-hidden="true" />
+          </a> : null}
         </div>
         {item.caption ? <p className="px-5 py-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{item.caption}</p> : null}
         {selection}
@@ -236,39 +228,30 @@ function FileCard({ item, index, compact, onPreview, selection }: {
     )
   }
 
-  const FileContent = selection || item.textPreviewFormat ? 'div' : 'a'
-  const download = { href: item.downloadUrl, download: item.fileName, 'aria-label': downloadLabel }
   return (
     <article data-entry-index={index} className="group relative isolate rounded-[30px] text-shared-blue-ink">
       <CardSurface className={'bg-shared-blue' + tonalSurface} />
-      <FileContent {...(FileContent === 'a' ? download : {})} className="relative block overflow-hidden rounded-[inherit] p-6">
+      <div className="relative overflow-hidden rounded-[inherit] p-6">
         <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-5 font-display text-[68px] leading-none font-bold tracking-tighter text-current/8 uppercase select-none">
           {item.fileExt}
         </span>
-        <div className="relative flex min-h-7 items-start">
+        <div className="relative flex min-h-10 items-center justify-between gap-2 pointer-coarse:min-h-11">
           {size ? <span className="rounded-full bg-current/9 px-3 py-1 font-mono text-[11.5px] font-bold">{size}</span> : null}
+          {!selection ? <a href={item.downloadUrl} download={item.fileName} aria-label={downloadLabel} title={downloadLabel}
+            className={'ml-auto inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-bold pointer-coarse:min-h-11 ' + primaryAction}>
+            <ArrowDownToLine className="size-4" aria-hidden="true" /> Скачать
+          </a> : null}
         </div>
-        <p className="relative my-5 text-[21px] font-extrabold tracking-[-0.02em] [overflow-wrap:anywhere]">{item.fileName}</p>
+        {previewName('relative my-5 block max-w-full text-left text-[21px] font-extrabold tracking-[-0.02em] [overflow-wrap:anywhere] pointer-coarse:min-h-11')}
         {item.caption ? <p className="relative -mt-3 mb-4 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{item.caption}</p> : null}
-        <div className="relative flex items-center justify-between gap-2">
+        <div className="relative flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
           <CardDate value={item.createdAt} className="text-shared-blue-muted" />
-          {item.textPreviewFormat && !selection ? (
-            <div className="flex shrink-0 items-center gap-2">
-              <button type="button" aria-label={previewLabel} onClick={() => onPreview(item)}
-                className={roundAction + ' size-10 ' + tonalAction}>
-                <Maximize2 className="size-4" />
-              </button>
-              <a {...download} className={roundAction + ' size-10 ' + primaryAction}>
-                <ArrowDownToLine className="size-4" />
-              </a>
-            </div>
-          ) : (
-            <span className={roundAction + ' size-10 group-hover:bg-shared-action-hover ' + primaryAction + hideAction}>
-              <ArrowDownToLine className="size-4" />
-            </span>
-          )}
+          {imageFailed && !selection ? <button type="button" onClick={() => setFailedImageUrl(undefined)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-current/9 px-2.5 text-xs font-bold hover:bg-current/16 pointer-coarse:min-h-11">
+            <RotateCw className="size-3.5" aria-hidden="true" /> Повторить просмотр
+          </button> : null}
         </div>
-      </FileContent>
+      </div>
       {selection}
     </article>
   )

@@ -105,8 +105,9 @@ export const api = {
   items(page: number, signal: AbortSignal) {
     return request<ItemsPage>(`/items?page=${page}`, { signal })
   },
-  textPreview(id: string, signal: AbortSignal) {
-    return request<{ text: string }>('/items/' + encodeURIComponent(id) + '/text-preview', { signal })
+  textPreview(id: string, signal: AbortSignal, offset?: number) {
+    const path = '/items/' + encodeURIComponent(id) + '/text-preview'
+    return request<{ text: string; nextOffset?: number }>(offset === undefined ? path : `${path}?offset=${offset}`, { signal })
   },
   createText(text: string) {
     return request<Item>('/items/text', { method: 'POST', body: JSON.stringify({ text }) })

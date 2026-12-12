@@ -74,11 +74,11 @@ export function ThemeMenu({ compact = false }: { compact?: boolean }) {
       </button>
       {open ? (
         <div ref={menu} id={menuId} role="menu" aria-label="Тема оформления" onKeyDown={navigate}
-          className="theme-menu absolute end-0 top-full z-30 mt-1.5 grid w-40 gap-0.5 rounded-xl border border-shared-edge bg-shared-panel p-1 shadow-shared-float">
+          className="theme-menu absolute end-0 top-full z-30 mt-2 grid w-44 gap-0.5 rounded-[24px] border border-shared-edge bg-shared-panel p-1.5 shadow-shared-float">
           {Object.entries(options).map(([value, { label, icon: OptionIcon }]) => (
             <button key={value} type="button" role="menuitemradio" aria-checked={preference === value} tabIndex={-1}
               onClick={() => { setThemePreference(value); closeMenu() }}
-              className="flex min-h-9 select-none items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-semibold text-shared-ink transition-colors hover:bg-shared-hover aria-checked:bg-shared-field focus-visible:-outline-offset-2 pointer-coarse:min-h-11">
+              className="flex min-h-9 select-none items-center gap-2.5 rounded-full px-3 text-left text-[13px] font-semibold text-shared-ink transition-colors hover:bg-shared-hover aria-checked:bg-shared-field focus-visible:-outline-offset-2 pointer-coarse:min-h-11">
               <OptionIcon className="size-4 shrink-0 text-shared-muted" aria-hidden="true" />
               {label}
               {preference === value ? <Check className="ms-auto size-4" aria-hidden="true" /> : null}

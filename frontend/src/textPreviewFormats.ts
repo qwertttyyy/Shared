@@ -30,7 +30,9 @@ const sourceExtensions = {
 export type SourceLanguage = keyof typeof sourceExtensions
 export type TextPreviewFormat = 'text' | 'markdown' | SourceLanguage
 
-const formats = new Map<string, TextPreviewFormat>([['txt', 'text'], ['md', 'markdown'], ['markdown', 'markdown']])
+const formats = new Map<string, TextPreviewFormat>([
+  ['txt', 'text'], ['log', 'text'], ['csv', 'text'], ['tsv', 'text'], ['md', 'markdown'], ['markdown', 'markdown'],
+])
 formats.set('c++', 'cpp')
 formats.set('c#', 'csharp')
 formats.set('shell', 'shellscript')
