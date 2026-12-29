@@ -39,3 +39,15 @@ test('closing a preview cancels its request without reporting a timeout', async 
   controller.abort()
   await assert.rejects(pending, { name: 'AbortError' })
 })
+
+
+test('loads the current limits without caching and rejects invalid responses', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    assert.equal(options.cache, 'no-store')
+    return { ok: true, json: async () => ({ maxFileBytes: 42 * 1024 * 1024, maxNoteChars: 123 }) }
+  })
+  assert.deepEqual(await api.config(), { maxFileBytes: 42 * 1024 * 1024, maxNoteChars: 123 })
+  assert.equal(fetch.mock.calls[0].arguments[0], '/api/config')
+  fetch.mock.mockImplementation(async () => ({ ok: true, json: async () => ({ maxFileBytes: 0, maxNoteChars: 123 }) }))
+  await assert.rejects(api.config(), /неверные настройки/)
+})

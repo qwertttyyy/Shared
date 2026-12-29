@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"mime"
 	"net/http"
 	"path/filepath"
@@ -89,7 +90,7 @@ func (a *api) getItem(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, item)
 }
-func readNoteText(w http.ResponseWriter, r *http.Request) (string, bool) {
+func readNoteText(w http.ResponseWriter, r *http.Request, maxNoteChars int) (string, bool) {
 	var data struct {
 		Text string `json:"text"`
 	}
@@ -97,8 +98,8 @@ func readNoteText(w http.ResponseWriter, r *http.Request) (string, bool) {
 		fail(w, 400, "Неверный формат данных")
 		return "", false
 	}
-	if strings.TrimSpace(data.Text) == "" || !utf8.ValidString(data.Text) || utf8.RuneCountInString(data.Text) > 10000 {
-		fail(w, 400, "Введите текст до 10 000 символов")
+	if strings.TrimSpace(data.Text) == "" || !utf8.ValidString(data.Text) || utf8.RuneCountInString(data.Text) > maxNoteChars {
+		fail(w, 400, fmt.Sprintf("Введите текст до %d символов", maxNoteChars))
 		return "", false
 	}
 	if strings.ContainsRune(data.Text, '\x00') {
@@ -109,7 +110,7 @@ func readNoteText(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 func (a *api) createText(w http.ResponseWriter, r *http.Request) {
-	text, ok := readNoteText(w, r)
+	text, ok := readNoteText(w, r, a.cfg.MaxNoteChars)
 	if !ok {
 		return
 	}
@@ -139,7 +140,7 @@ func (a *api) updateText(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "Заметка не найдена")
 		return
 	}
-	text, ok := readNoteText(w, r)
+	text, ok := readNoteText(w, r, a.cfg.MaxNoteChars)
 	if !ok {
 		return
 	}

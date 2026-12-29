@@ -76,6 +76,13 @@ export function Dashboard({ userId, online, onLogout, loggingOut, logoutError }:
   const [page, setPage] = useState(1)
   useRealtime(userId, online)
 
+  const limits = useQuery({
+    queryKey: ['config'],
+    queryFn: ({ signal }) => api.config(signal),
+    refetchOnReconnect: 'always',
+    refetchOnWindowFocus: 'always',
+  })
+
   const items = useQuery({
     queryKey: ['items', userId, page],
     queryFn: ({ signal }) => api.items(page, signal),
@@ -141,9 +148,18 @@ export function Dashboard({ userId, online, onLogout, loggingOut, logoutError }:
   }
 
   return (
-    <SharedWorkspace items={data?.items ?? emptyItems} online={online} loading={items.isPending && items.isFetching} saving={save.isPending}
+    <SharedWorkspace limits={limits.data} items={data?.items ?? emptyItems} online={online} loading={items.isPending && items.isFetching} saving={save.isPending}
       onSave={save.mutateAsync} onUpdateNote={updateNote} onDeleteNote={deleteNote} onDeleteItems={deleteItems}
       onLogout={onLogout} loggingOut={loggingOut} logoutError={logoutError}>
+      {!limits.data && online ? (
+        <div className="mb-4 text-sm" role="status">
+          <p className={limits.isError ? 'text-shared-error' : 'text-shared-muted'}>
+            {limits.isError ? 'Не удалось загрузить ограничения. Создание и сохранение заметок недоступно.' : 'Загружаем настройки…'}
+          </p>
+          {limits.isError ? <button type="button" className={'mt-2 ' + pageButton}
+            disabled={limits.isFetching} onClick={() => void limits.refetch()}>Повторить</button> : null}
+        </div>
+      ) : null}
       {items.isPending && online ? <p className="text-sm text-shared-muted" role="status">Загрузка…</p> : null}
       {items.isError && online ? (
         <div className="text-sm">

@@ -1,3 +1,4 @@
+export type AppConfig = { maxFileBytes: number; maxNoteChars: number }
 export type User = { id: string; login: string; created_at: string }
 export type Session = { user: User; csrf_token: string }
 export type Item = {
@@ -79,6 +80,14 @@ function rememberSession(session: Session): Session {
 }
 
 export const api = {
+  async config(signal?: AbortSignal): Promise<AppConfig> {
+    const value = await request<AppConfig>('/config', { signal, cache: 'no-store' })
+    if (!Number.isSafeInteger(value.maxFileBytes) || value.maxFileBytes < 1
+      || !Number.isSafeInteger(value.maxNoteChars) || value.maxNoteChars < 1) {
+      throw new Error('Сервер вернул неверные настройки ограничений.')
+    }
+    return value
+  },
   async session(signal?: AbortSignal): Promise<Session | null> {
     try {
       const session = await request<Session>('/auth/me', { signal })

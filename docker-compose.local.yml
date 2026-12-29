@@ -25,6 +25,7 @@ services:
       PUBLIC_ORIGIN: http://localhost:5173
       COOKIE_SECURE: "false"
       MAX_FILE_MIB: ${MAX_FILE_MIB:-25}
+      MAX_NOTE_CHARS: ${MAX_NOTE_CHARS:-10000}
     volumes:
       - uploads:/uploads
     depends_on:
@@ -42,7 +43,6 @@ services:
     environment:
       DEV_SERVER_PORT: "5173"
       API_PROXY_TARGET: http://api:8080
-      VITE_MAX_FILE_MIB: ${MAX_FILE_MIB:-25}
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:

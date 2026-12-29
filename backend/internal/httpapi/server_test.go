@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -64,5 +65,21 @@ func TestItemSubrouteKeepsID(t *testing.T) {
 	}
 	if got := ctx.URLParam("id"); got != "item-id" {
 		t.Fatalf("route id = %q, want %q", got, "item-id")
+	}
+}
+
+func TestPublicConfig(t *testing.T) {
+	router := NewRouter(nil, nil, nil, config.Config{MaxFileBytes: 42 * 1024 * 1024, MaxNoteChars: 123})
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status = %d, cache control = %q", w.Code, w.Header().Get("Cache-Control"))
+	}
+	var got map[string]int
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["maxFileBytes"] != 42*1024*1024 || got["maxNoteChars"] != 123 {
+		t.Fatalf("unexpected public config: %v", got)
 	}
 }
