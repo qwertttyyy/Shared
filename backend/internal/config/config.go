@@ -48,8 +48,8 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("MAX_FILE_MIB must be between 1 and 1024")
 	}
 	maxNoteChars, err := strconv.Atoi(env("MAX_NOTE_CHARS", "10000"))
-	if err != nil || maxNoteChars < 1 || maxNoteChars > 50000 {
-		return Config{}, fmt.Errorf("MAX_NOTE_CHARS must be between 1 and 50000")
+	if err != nil || maxNoteChars < 1 {
+		return Config{}, fmt.Errorf("MAX_NOTE_CHARS must be a positive integer")
 	}
 	cfg := Config{
 		Port:         env("PORT", "8080"),

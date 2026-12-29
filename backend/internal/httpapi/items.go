@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"fmt"
 	"mime"
 	"net/http"
@@ -90,11 +91,23 @@ func (a *api) getItem(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, item)
 }
+
+// noteBodyLimit allows the JSON representation of a note, including escaped
+// supplementary code points (12 bytes each) and bounded request overhead.
+func noteBodyLimit(maxNoteChars int) int64 {
+	const overhead = int64(1 << 20)
+	const maxInt64 = int64(^uint64(0) >> 1)
+	if int64(maxNoteChars) > (maxInt64-overhead)/12 {
+		return maxInt64
+	}
+	return int64(maxNoteChars)*12 + overhead
+}
+
 func readNoteText(w http.ResponseWriter, r *http.Request, maxNoteChars int) (string, bool) {
 	var data struct {
 		Text string `json:"text"`
 	}
-	if err := decodeJSON(r, &data); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, noteBodyLimit(maxNoteChars))).Decode(&data); err != nil {
 		fail(w, 400, "Неверный формат данных")
 		return "", false
 	}

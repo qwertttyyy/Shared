@@ -61,12 +61,29 @@ func TestReadNoteTextConfiguredUnicodeLimit(t *testing.T) {
 	}
 }
 
-func TestMaximumNoteFitsJSONLimit(t *testing.T) {
+func TestLargeNoteFitsJSONLimit(t *testing.T) {
 	// Escaped supplementary Unicode code points take 12 bytes in JSON.
-	body := `{"text":"` + strings.Repeat(`\ud83d\udccc`, 50000) + `"}`
+	body := `{"text":"` + strings.Repeat(`\ud83d\udccc`, 100000) + `"}`
 	r := httptest.NewRequest(http.MethodPost, "/api/items/text", strings.NewReader(body))
 	w := httptest.NewRecorder()
-	if _, ok := readNoteText(w, r, 50000); !ok {
-		t.Fatalf("maximum escaped note rejected: %s", w.Body.String())
+	if _, ok := readNoteText(w, r, 100000); !ok {
+		t.Fatalf("large escaped note rejected: %s", w.Body.String())
+	}
+}
+
+func TestNoteBodyLimitDoesNotOverflow(t *testing.T) {
+	maxInt := int(^uint(0) >> 1)
+	limit := noteBodyLimit(maxInt)
+	if limit <= 0 {
+		t.Fatalf("note body limit overflowed: %d", limit)
+	}
+}
+
+func TestLargeNoteStillEnforcesConfiguredCharacters(t *testing.T) {
+	body := `{"text":"` + strings.Repeat(`\ud83d\udccc`, 100001) + `"}`
+	r := httptest.NewRequest(http.MethodPost, "/api/items/text", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	if _, ok := readNoteText(w, r, 100000); ok || w.Code != http.StatusBadRequest {
+		t.Fatalf("note over configured character limit was accepted: %d", w.Code)
 	}
 }
