@@ -1,0 +1,70 @@
+name: Build
+
+on:
+  workflow_call:
+    outputs:
+      api_image:
+        value: ${{ jobs.backend.outputs.api_image }}
+
+jobs:
+  backend:
+    name: Build Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      api_image: ${{ steps.build.outputs.api_image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build backend image
+        id: build
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-api"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            docker buildx build --tag "$image:$GITHUB_SHA" backend
+          else
+            metadata=$(mktemp)
+            trap 'rm -f -- "$metadata"; docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+            printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+            docker buildx build --push --tag "$image:$GITHUB_SHA" --metadata-file "$metadata" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" backend
+            digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$metadata")
+            printf 'api_image=%s@%s\n' "$image" "$digest" >> "$GITHUB_OUTPUT"
+          fi
+
+  frontend:
+    name: Build Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: shared-frontend
+          overwrite: true
+          path: frontend/dist
+          if-no-files-found: error

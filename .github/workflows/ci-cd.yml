@@ -9,210 +9,43 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
   group: shared-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-defaults:
-  run:
-    shell: bash
+  queue: max
 
 jobs:
-  backend:
-    name: Backend
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: '1.27.4'
-          cache-dependency-path: backend/go.sum
-      - run: go test -mod=readonly ./...
+  changes:
+    name: Check Changes
+    permissions:
+      contents: read
+    uses: ./.github/workflows/check-changes.yml
 
-  frontend:
-    name: Frontend
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref == 'refs/heads/main'
-        with:
-          name: shared-frontend
-          overwrite: true
-          path: frontend/dist
-          if-no-files-found: error
+  tests:
+    name: Tests
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tests.yml
 
-  package:
-    name: Publish API image
-    needs: [backend, frontend]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  build:
+    name: Build
+    needs: [changes, tests]
+    if: needs.changes.outputs.relevant == 'true'
     permissions:
       contents: read
       packages: write
-    outputs:
-      api_image: ${{ steps.publish.outputs.api_image }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build and push API
-        id: publish
-        env:
-          GHCR_TOKEN: ${{ github.token }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}-api"
-          metadata=$(mktemp)
-          trap 'rm -f -- "$metadata"; docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
-          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker buildx build --push --tag "$image:$GITHUB_SHA" --metadata-file "$metadata" \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" backend
-          digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$metadata")
-          printf 'api_image=%s@%s\n' "$image" "$digest" >> "$GITHUB_OUTPUT"
+    uses: ./.github/workflows/build.yml
 
   deploy:
-    name: Production
-    needs: package
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Deploy
+    needs: [changes, build]
+    if: needs.changes.outputs.relevant == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     permissions:
+      contents: read
       packages: read
-    environment: production
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: shared-frontend
-          path: ${{ runner.temp }}/shared-frontend
-      - name: Deploy API image and frontend via SSH
-        env:
-          API_IMAGE: ${{ needs.package.outputs.api_image }}
-          GHCR_TOKEN: ${{ github.token }}
-          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
-          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
-          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
-          SHARED_DOCROOT: ${{ vars.SHARED_DOCROOT }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          : "${DEPLOY_HOST:?Set DEPLOY_HOST in the production environment}"
-          : "${DEPLOY_USER:?Set DEPLOY_USER in the production environment}"
-          : "${DEPLOY_PATH:?Set DEPLOY_PATH in the production environment}"
-          : "${DEPLOY_SSH_KEY:?Set DEPLOY_SSH_KEY in the production environment}"
-          : "${DEPLOY_KNOWN_HOSTS:?Set DEPLOY_KNOWN_HOSTS in the production environment}"
-          if [[ "$DEPLOY_URL" != https://* ]]; then
-            echo "Set DEPLOY_URL to the public HTTPS origin in the production environment."
-            exit 1
-          fi
-
-          umask 077
-          : "${API_IMAGE:?Missing published API image}"
-          ssh_dir=$(mktemp -d)
-          release_dir=
-          target="$DEPLOY_USER@$DEPLOY_HOST"
-          ssh_options=(-o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
-            -o ConnectTimeout=10 -o ServerAliveInterval=20 -o ServerAliveCountMax=3
-            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -i "$ssh_dir/key")
-          cleanup() {
-            if [[ -n "$release_dir" ]]; then
-              ssh "${ssh_options[@]}" -- "$target" "rm -rf -- '$release_dir'" || true
-            fi
-            rm -rf -- "$ssh_dir"
-          }
-          trap cleanup EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          unset DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS
-
-          release_dir=$(ssh "${ssh_options[@]}" -- "$target" 'mktemp -d /tmp/shared-release.XXXXXX')
-          if [[ ! "$release_dir" =~ ^/tmp/shared-release\.[a-zA-Z0-9]{6}$ ]]; then
-            release_dir=
-            echo "Unexpected release directory from the server." >&2
-            exit 1
-          fi
-          scp "${ssh_options[@]}" -r -- "$RUNNER_TEMP/shared-frontend" "$target:$release_dir/"
-
-          {
-            printf 'set -- %q %q %q %q %q %q\n' "$DEPLOY_PATH" "$GITHUB_SHA" "$SHARED_DOCROOT" "$release_dir" "$API_IMAGE" "$GITHUB_ACTOR"
-            printf 'registry_token=%q\n' "$GHCR_TOKEN"
-            cat <<'REMOTE'
-          set -euo pipefail
-          cd -- "$1"
-          tested_commit=$2
-          if [[ -n "$3" ]]; then
-            export SHARED_DOCROOT="$3"
-          fi
-          export GIT_TERMINAL_PROMPT=0
-
-          (
-            flock -x 9
-            if [[ $(git branch --show-current) != main || -n $(git status --porcelain) ]]; then
-              echo "The production checkout must be clean and on main." >&2
-              exit 1
-            fi
-            if [[ ! -r .env ]]; then
-              echo "The existing .env must be readable by the deploy user." >&2
-              exit 1
-            fi
-            git fetch --no-tags origin refs/heads/main
-            if [[ $(git rev-parse FETCH_HEAD) != "$tested_commit" ]]; then
-              echo "origin/main changed after this run started. Deploy the newer run." >&2
-              exit 1
-            fi
-            if ! git merge-base --is-ancestor HEAD "$tested_commit"; then
-              echo "The production checkout is ahead of or has diverged from origin/main." >&2
-              exit 1
-            fi
-            git merge --ff-only "$tested_commit"
-          ) 9< . </dev/null
-
-          export DOCKER_CONFIG="$4/docker"
-          umask 077
-          mkdir -p "$DOCKER_CONFIG"
-          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
-          printf '%s\n' "$registry_token" | docker login ghcr.io --username "$6" --password-stdin
-          unset registry_token
-          bash scripts/deploy.sh "$4/shared-frontend" "$5" </dev/null
-          REMOTE
-          } | ssh "${ssh_options[@]}" -- "$target" bash -s
-
-      - name: Check public API and PWA assets
-        env:
-          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
-        run: |
-          origin=${DEPLOY_URL%/}
-          curl_options=(--fail --silent --show-error --retry 3 --retry-all-errors --max-time 10)
-          curl "${curl_options[@]}" "$origin/api/health" | jq -e '.status == "ok"' >/dev/null
-          worker=$(mktemp)
-          trap 'rm -f -- "$worker"' EXIT
-          sw_type=$(curl "${curl_options[@]}" --output "$worker" --write-out '%{content_type}' "$origin/sw.js")
-          case "$sw_type" in
-            application/javascript*|text/javascript*) ;;
-            *) echo "Unexpected service worker content type: $sw_type" >&2; exit 1 ;;
-          esac
-          cmp "$worker" "$RUNNER_TEMP/shared-frontend/sw.js"
-          curl "${curl_options[@]}" "$origin/manifest.webmanifest" | jq -e '.name | type == "string"' >/dev/null
+    uses: ./.github/workflows/deploy.yml
+    with:
+      api_image: ${{ needs.build.outputs.api_image }}
