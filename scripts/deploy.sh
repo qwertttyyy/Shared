@@ -39,7 +39,7 @@ case $# in
     ;;
 esac
 
-compose=(docker compose --env-file .env.prod -f docker-compose.prod.yml)
+compose=(docker compose -f docker-compose.prod.yml)
 "${compose[@]}" config --quiet
 if [[ -n "$build_dir" ]]; then
   docker buildx build --target static --output "type=local,dest=$build_dir" frontend

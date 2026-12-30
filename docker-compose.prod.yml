@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-shared}
       POSTGRES_USER: ${POSTGRES_USER:-shared}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.prod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -23,10 +23,11 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-shared}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-shared}?sslmode=disable
       PORT: "8080"
       UPLOAD_DIR: /uploads
-      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the HTTPS origin in .env.prod}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the HTTPS origin in .env}
       COOKIE_SECURE: "true"
       TRUST_PROXY: "true"
       MAX_FILE_MIB: ${MAX_FILE_MIB:-25}
+      MAX_NOTE_CHARS: ${MAX_NOTE_CHARS:-10000}
     ports:
       - "127.0.0.1:${API_HOST_PORT:-18080}:8080"
     volumes:

@@ -34,6 +34,9 @@ func NewRouter(db *gorm.DB, files *storage.Local, hub *realtime.Hub, cfg config.
 		clientIP = middleware.ClientIPFromHeader("X-Real-IP")
 	}
 	r.Route("/api", func(r chi.Router) {
+		r.Get("/config", func(w http.ResponseWriter, _ *http.Request) {
+			respond(w, http.StatusOK, map[string]any{"maxFileBytes": cfg.MaxFileBytes, "maxNoteChars": cfg.MaxNoteChars})
+		})
 		r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
 			respond(w, http.StatusOK, map[string]string{"status": "ok"})
 		})

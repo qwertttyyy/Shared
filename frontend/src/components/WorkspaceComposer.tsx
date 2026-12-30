@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Clipboard, Paperclip, Plus, X } from 'lucide-react'
-import type { UploadProgress } from '../api'
+import type { AppConfig, UploadProgress } from '../api'
 
 type Attachment = { id: number; file: File }
 type AttachmentUpload = { attachmentId: number; index: number; total: number; progress: UploadProgress }
@@ -13,18 +13,13 @@ export type SaveDraft = {
 }
 
 type WorkspaceComposerProps = {
+  limits?: AppConfig
   onSave: (draft: SaveDraft) => Promise<void>
   saving: boolean
   disabled: boolean
   previewOpen: boolean
 }
 
-const configuredFileLimitMiB = Number(import.meta.env.VITE_MAX_FILE_MIB)
-const fileLimitMiB = Number.isInteger(configuredFileLimitMiB) && configuredFileLimitMiB >= 1 && configuredFileLimitMiB <= 1024
-  ? configuredFileLimitMiB
-  : 25
-const fileLimit = fileLimitMiB * 1024 * 1024
-const noteLimit = 10000
 const captionLimit = 500
 const clipboardLabel = 'Вставить из буфера обмена'
 
@@ -47,7 +42,7 @@ async function readClipboard() {
   return { text: text.join('\n'), files }
 }
 
-export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: WorkspaceComposerProps) {
+export function WorkspaceComposer({ limits, onSave, saving, disabled, previewOpen }: WorkspaceComposerProps) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [attachments, setAttachments] = useState<Attachment[]>([])
@@ -64,7 +59,10 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
   const submitting = useRef(false)
   const errorId = useId()
   const formId = useId()
-  const locked = saving || disabled
+  const locked = saving || disabled || !limits
+  const noteLimit = limits?.maxNoteChars ?? 1
+  const fileLimit = limits?.maxFileBytes ?? 0
+  const fileLimitMiB = fileLimit / (1024 * 1024)
   const canSave = Boolean(text.trim() || attachments.length)
   const expanded = open || canSave
   const fieldLabel = attachments.length ? 'Подпись к файлу' : 'Заметка'
@@ -89,7 +87,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
     setOpen(true)
     setError(rejected)
     if (accepted.length) setAttachments(current => [...current, ...accepted])
-  }, [locked])
+  }, [locked, fileLimit, fileLimitMiB])
 
   async function pasteFromClipboard() {
     if (locked || pasting || submitting.current) return
@@ -203,10 +201,15 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (locked || pasting || submitting.current || !canSave) return
+    const tooLarge = attachments.find(({ file }) => file.size > fileLimit)
+    if (tooLarge) {
+      setError(`Файл «${tooLarge.file.name}» превышает ${fileLimitMiB} МиБ.`)
+      return
+    }
     const draft = attachments.length ? text.trim() : text
     const limit = attachments.length ? captionLimit : noteLimit
     if ([...draft].length > limit) {
-      setError(attachments.length ? 'Подпись не должна превышать 500 символов.' : 'Заметка не должна превышать 10 000 символов.')
+      setError(attachments.length ? 'Подпись не должна превышать 500 символов.' : `Заметка не должна превышать ${new Intl.NumberFormat('ru-RU').format(noteLimit)} символов.`)
       return
     }
 
@@ -259,7 +262,7 @@ export function WorkspaceComposer({ onSave, saving, disabled, previewOpen }: Wor
         <div className="workspace-composer-body" data-expanded={expanded}>
           <div className="min-h-0 overflow-clip">
             <form id={formId} inert={!expanded} className="workspace-composer-panel p-1.5" onSubmit={submit} aria-busy={saving}>
-              <textarea ref={editor} value={text} rows={3} maxLength={noteLimit * 2} readOnly={locked}
+              <textarea ref={editor} value={text} rows={3} maxLength={Math.max(noteLimit, captionLimit) * 2} readOnly={locked}
                 aria-label={placeholder} aria-describedby={error ? errorId : undefined}
                 placeholder={placeholder} onChange={event => {
                   setText(event.target.value)

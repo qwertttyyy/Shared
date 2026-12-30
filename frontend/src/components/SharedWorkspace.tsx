@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { CircleCheck, Grid2X2, List, LogOut, Trash2 } from 'lucide-react'
 import { AnimatePresence, domAnimation, LazyMotion, MotionConfig } from 'motion/react'
+import type { AppConfig } from '../api'
 import type { SharedFile, SharedItem, SharedNote } from '../types'
 import { AppTitle } from './AppTitle'
 import { DeleteSelectionDialog } from './DeleteSelectionDialog'
@@ -13,6 +14,7 @@ import { WorkspaceCard } from './WorkspaceCard'
 import { WorkspaceComposer, type SaveDraft } from './WorkspaceComposer'
 
 type SharedWorkspaceProps = {
+  limits?: AppConfig
   items: SharedItem[]
   online: boolean
   loading: boolean
@@ -56,7 +58,7 @@ function prefersList() {
   }
 }
 
-export default function SharedWorkspace({ items, online, loading, saving, onSave, onUpdateNote, onDeleteNote, onDeleteItems, onLogout, loggingOut, logoutError, children }: SharedWorkspaceProps) {
+export default function SharedWorkspace({ limits, items, online, loading, saving, onSave, onUpdateNote, onDeleteNote, onDeleteItems, onLogout, loggingOut, logoutError, children }: SharedWorkspaceProps) {
   const [preview, setPreview] = useState<SharedFile | null>(null)
   const [selectedNote, setSelectedNote] = useState<SharedNote | null>(null)
   const [listView, setListView] = useState(prefersList)
@@ -160,7 +162,7 @@ export default function SharedWorkspace({ items, online, loading, saving, onSave
           </p>
         ) : null}
         {logoutError ? <p className="mb-3 text-sm text-shared-error" role="alert">{logoutError}</p> : null}
-        <WorkspaceComposer onSave={onSave} saving={saving} disabled={loggingOut} previewOpen={Boolean(preview || selectedNote || confirmingDelete)} />
+        <WorkspaceComposer limits={limits} onSave={onSave} saving={saving} disabled={loggingOut || !limits} previewOpen={Boolean(preview || selectedNote || confirmingDelete)} />
 
         <section aria-label="Записи" aria-busy={loading}>
           <div className="mb-3 flex items-center justify-between gap-2 px-1">
@@ -214,7 +216,7 @@ export default function SharedWorkspace({ items, online, loading, saving, onSave
           onDismiss={() => setConfirmingDelete(false)} onDeleted={finishSelection} />
       ) : null}
       {selectedNote ? (
-        <NoteEditor key={selectedNote.id} note={selectedNote} onSave={onUpdateNote} onDelete={onDeleteNote} onClose={() => setSelectedNote(null)} />
+        <NoteEditor key={selectedNote.id} noteLimit={limits?.maxNoteChars} note={selectedNote} onSave={onUpdateNote} onDelete={onDeleteNote} onClose={() => setSelectedNote(null)} />
       ) : null}
       {preview?.textPreviewFormat ? (
         <TextFilePreview key={preview.id} item={preview} format={preview.textPreviewFormat} onClose={() => setPreview(null)} />

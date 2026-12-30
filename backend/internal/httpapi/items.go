@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"encoding/json"
+	"fmt"
 	"mime"
 	"net/http"
 	"path/filepath"
@@ -89,16 +91,28 @@ func (a *api) getItem(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, item)
 }
-func readNoteText(w http.ResponseWriter, r *http.Request) (string, bool) {
+
+// noteBodyLimit allows the JSON representation of a note, including escaped
+// supplementary code points (12 bytes each) and bounded request overhead.
+func noteBodyLimit(maxNoteChars int) int64 {
+	const overhead = int64(1 << 20)
+	const maxInt64 = int64(^uint64(0) >> 1)
+	if int64(maxNoteChars) > (maxInt64-overhead)/12 {
+		return maxInt64
+	}
+	return int64(maxNoteChars)*12 + overhead
+}
+
+func readNoteText(w http.ResponseWriter, r *http.Request, maxNoteChars int) (string, bool) {
 	var data struct {
 		Text string `json:"text"`
 	}
-	if err := decodeJSON(r, &data); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, noteBodyLimit(maxNoteChars))).Decode(&data); err != nil {
 		fail(w, 400, "Неверный формат данных")
 		return "", false
 	}
-	if strings.TrimSpace(data.Text) == "" || !utf8.ValidString(data.Text) || utf8.RuneCountInString(data.Text) > 10000 {
-		fail(w, 400, "Введите текст до 10 000 символов")
+	if strings.TrimSpace(data.Text) == "" || !utf8.ValidString(data.Text) || utf8.RuneCountInString(data.Text) > maxNoteChars {
+		fail(w, 400, fmt.Sprintf("Введите текст до %d символов", maxNoteChars))
 		return "", false
 	}
 	if strings.ContainsRune(data.Text, '\x00') {
@@ -109,7 +123,7 @@ func readNoteText(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 func (a *api) createText(w http.ResponseWriter, r *http.Request) {
-	text, ok := readNoteText(w, r)
+	text, ok := readNoteText(w, r, a.cfg.MaxNoteChars)
 	if !ok {
 		return
 	}
@@ -139,7 +153,7 @@ func (a *api) updateText(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "Заметка не найдена")
 		return
 	}
-	text, ok := readNoteText(w, r)
+	text, ok := readNoteText(w, r, a.cfg.MaxNoteChars)
 	if !ok {
 		return
 	}

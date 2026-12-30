@@ -6,7 +6,6 @@ import { CodePreview } from './HighlightedText'
 import { NoteContentPreview } from './NoteContentPreview'
 
 const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold disabled:opacity-50'
-const noteLimit = 10_000
 const countFormat = new Intl.NumberFormat('ru-RU')
 type View = 'preview' | 'source' | 'split'
 
@@ -27,8 +26,9 @@ function OpenNotePreview({ text, preview, wrap }: { text: string; preview: Analy
   </div>
 }
 
-export function NoteEditor({ note, onSave, onDelete, onClose }: {
+export function NoteEditor({ note, noteLimit, onSave, onDelete, onClose }: {
   note: SharedNote
+  noteLimit?: number
   onSave: (id: string, text: string) => Promise<unknown>
   onDelete: (id: string) => Promise<unknown>
   onClose: () => void
@@ -62,6 +62,7 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
   const lineEnding = note.text.match(/\r\n?|\n/)?.[0] ?? '\n'
   const source = useMemo(() => lineEnding === '\n' ? text : text.replaceAll('\n', lineEnding), [lineEnding, text])
   const count = useMemo(() => Array.from(source).length, [source])
+  const showCount = noteLimit !== undefined && count >= Math.ceil(noteLimit * 0.9)
   const sourceLines = useMemo(() => isCode && view !== 'preview' ? text.split('\n', 4001) : [], [isCode, text, view])
   const lineCount = sourceLines.length
   const numbered = lineCount > 0 && lineCount <= 4000
@@ -140,8 +141,12 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
     }
     if (!confirmation) {
       if (!changed || !hasText) return
+      if (!noteLimit) {
+        setError('Не удалось загрузить ограничения. Повторите попытку.')
+        return
+      }
       if (count > noteLimit) {
-        setError('Заметка не должна превышать 10 000 символов.')
+        setError(`Заметка не должна превышать ${countFormat.format(noteLimit)} символов.`)
         return
       }
     }
@@ -202,8 +207,8 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
                 </div>)}
               </div>
             </div> : null}
-            <textarea ref={editor} aria-label="Текст заметки" aria-describedby={error ? errorId : count >= 9000 ? countId : undefined}
-              aria-invalid={count > noteLimit || undefined} value={text} onChange={event => { setText(event.target.value); setError('') }}
+            <textarea ref={editor} aria-label="Текст заметки" aria-describedby={error ? errorId : showCount ? countId : undefined}
+              aria-invalid={noteLimit !== undefined && count > noteLimit || undefined} value={text} onChange={event => { setText(event.target.value); setError('') }}
               onScroll={event => { if (gutter.current) gutter.current.style.transform = `translateY(${-event.currentTarget.scrollTop}px)` }}
               onKeyDown={event => {
                 if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -211,7 +216,7 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
                   event.currentTarget.form?.requestSubmit()
                 }
               }}
-              readOnly={pending} maxLength={noteLimit * 2} wrap={isCode && !wrap ? 'off' : 'soft'}
+              readOnly={pending} maxLength={noteLimit ? Math.max(noteLimit * 2, originalText.length) : undefined} wrap={isCode && !wrap ? 'off' : 'soft'}
               autoCapitalize={structuredSource ? 'off' : undefined} autoCorrect={structuredSource ? 'off' : undefined}
               spellCheck={structuredSource ? false : undefined} dir={isCode ? 'ltr' : 'auto'}
               className={'thin-scrollbar relative block min-h-0 min-w-0 flex-1 resize-none overscroll-contain p-3 text-base leading-6 focus:outline-none sm:p-4'
@@ -234,8 +239,8 @@ export function NoteEditor({ note, onSave, onDelete, onClose }: {
           </button>
         )}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-          {!confirmation && count >= 9000 ? <span id={countId} className={'font-mono text-xs ' + (count > noteLimit ? 'text-shared-error' : 'text-shared-muted')}>
-            {countFormat.format(count)} / {countFormat.format(noteLimit)}
+          {!confirmation && showCount ? <span id={countId} className={'font-mono text-xs ' + (noteLimit !== undefined && count > noteLimit ? 'text-shared-error' : 'text-shared-muted')}>
+            {countFormat.format(count)} / {countFormat.format(noteLimit!)}
           </span> : null}
           {confirmation || view !== 'preview' || changed ? <button type="submit" disabled={pending || (!confirmation && (!changed || !hasText))}
             title={!confirmation ? 'Сохранить · Ctrl/⌘ + Enter' : undefined}
